@@ -1,0 +1,4 @@
+name: ai-cv-analyzer
+
+# Services will be added after the remaining infrastructure decisions are made.
+services: {}
