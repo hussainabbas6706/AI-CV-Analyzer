@@ -9,6 +9,8 @@ RUN python -m pip install --no-cache-dir uv==0.11.29
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
+COPY alembic.ini alembic.ini
+COPY alembic ./alembic
 COPY app ./app
 COPY worker ./worker
 
