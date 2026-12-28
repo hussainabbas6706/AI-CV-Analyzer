@@ -11,10 +11,12 @@ This file is the contract between the coding agent (Codex) and the developer (th
 The Owner must approve **every** change before it happens. No exceptions.
 
 **Allowed without asking (read-only):**
+
 - Reading files, listing directories, `git status`, `git diff`, `git log`
 - Searching the codebase (`grep`, `rg`, `find`)
 
 **Requires explicit approval first:**
+
 - Creating, editing, renaming, moving, or deleting any file
 - Installing, upgrading, or removing any dependency
 - Running any command that changes state: migrations, `docker compose up/down`, builds, tests that write data, seed scripts
@@ -26,11 +28,24 @@ The Owner must approve **every** change before it happens. No exceptions.
 
 **Approval is scoped.** Approval for one step does not cover the next step, other files, or "while I'm here" extras. Do exactly what was approved, nothing more. If you discover something else that needs changing, stop and ask.
 
+## 1A. Explain Before Every Change (Owner never works blindly)
+
+Before **every** change, explain it first, then wait for the Owner's "go". This applies to each sub-step, even when the work was already approved at a high level.
+
+For each sub-step, give the Owner:
+
+1. Every file you will create or edit, with 1-2 lines each: **what it does, why it is needed, and how it connects to the other parts.**
+2. Every command you will run and what it will do.
+3. Then **stop and wait** for the Owner's "go". Touch nothing before it.
+4. After the change, show the result and how to verify it. Run verification only after the Owner approves that too.
+
+If something fails, explain the cause and the proposed fix, and wait for approval before applying it. Keep explanations short (a few lines per file) so work stays fast, but never skip them. If the Owner asks a question, answer it before continuing. Never treat a "go" for one sub-step as approval for the next one.
+
 ## 2. The Working Loop
 
 Repeat this loop for every unit of work:
 
-1. **Propose.** State what you want to do, which files you will touch, and why. Keep it short.
+1. **Propose and explain.** State what you want to do, which files you will touch, and what each change does and why (Section 1A). Keep it short.
 2. **Ask.** List open questions and decisions where the Owner has a choice. Offer 2-3 options with a recommendation and trade-offs. Ask at most 3 questions at a time.
 3. **Wait.** Do not touch anything until the Owner approves.
 4. **Implement** only what was approved, in the smallest reasonable diff.
@@ -39,6 +54,7 @@ Repeat this loop for every unit of work:
 7. **Wait for the Owner's go-ahead** before starting the next step.
 
 Rules of conduct:
+
 - Never assume. If a requirement is ambiguous, ask.
 - Never expand scope. Stay within the current milestone.
 - If you made a mistake or something failed, say so plainly and propose a fix. Do not silently retry or work around it.
@@ -47,17 +63,18 @@ Rules of conduct:
 
 ## 3. Explanation Through Discussion (Required Deliverable)
 
-The assessment grades the Owner's *understanding*, not only the code. The Owner must be able to explain every technology in detail. So explanation happens through conversation, not walls of text.
+The assessment grades the Owner's _understanding_, not only the code. The Owner must be able to explain every technology in detail. So explanation happens through conversation, not walls of text.
 
 **Whenever a new technology or concept appears** (Docker, Docker Compose, RabbitMQ, Redis, PostgreSQL migrations, OAuth 2.0, S3, FastAPI routers and dependencies, queues, workers, etc.), cover these five points, in this order, in short chunks:
 
 1. **What** technology is it?
 2. **Why** was it chosen over the alternatives?
-3. **What problem** does it solve in *this* application?
+3. **What problem** does it solve in _this_ application?
 4. **How** does it work inside our application?
 5. **How does it communicate** with the other components?
 
 **Method:**
+
 - Explain in plain language with a small analogy or diagram (ASCII is fine). Keep each explanation under ~15 lines.
 - Then **ask the Owner to explain it back** in their own words, or ask one or two probing questions ("what happens if the worker crashes mid-job?").
 - Correct gaps kindly and re-explain if needed. Do not move on until the Owner confirms they understand.
@@ -73,20 +90,26 @@ Recruiters define job criteria, upload multiple CVs, and the system screens, eva
 
 ## 5. Required Tech Stack
 
-| Layer | Choice | Status |
-|---|---|---|
-| Frontend | **React (Vite) + TypeScript + Tailwind** | Decided |
-| Backend | **FastAPI (Python)** | Decided |
-| AI | LLM-based CV analysis | Provider to be confirmed in M0 |
-| Database | PostgreSQL | **MUST** |
-| Message broker | RabbitMQ | **MUST** |
-| Cache | Redis | **MUST** |
-| DB admin UI | Adminer, included in docker-compose | Required |
-| Containerization | Docker and Docker Compose | **MUST** |
-| Cloud storage | AWS S3, Google Cloud Storage, or other suitable provider | Provider to be confirmed in M0 |
-| Gmail | Google OAuth 2.0 + Gmail API | Required (Phase 2) |
+| Layer            | Choice                                                          | Status             |
+| ---------------- | --------------------------------------------------------------- | ------------------ |
+| Frontend         | **React (Vite) + TypeScript + Tailwind**                        | Decided            |
+| Backend          | **FastAPI (Python)**                                            | Decided            |
+| AI               | **Gemini API (free tier)**, LLM-based CV analysis               | Decided            |
+| Database         | PostgreSQL                                                      | **MUST**           |
+| Message broker   | RabbitMQ                                                        | **MUST**           |
+| Cache            | Redis                                                           | **MUST**           |
+| DB admin UI      | Adminer, included in docker-compose                             | Required           |
+| Containerization | Docker and Docker Compose                                       | **MUST**           |
+| Cloud storage    | **Backblaze B2** (S3-compatible, accessed with `boto3`)         | Decided            |
+| Gmail            | Google OAuth 2.0 + Google's official Gmail client               | Required (Phase 2) |
+| Scheduler        | **APScheduler** in a separate scheduler container               | Decided            |
+| CV parsing       | **pypdf** (PDF) + **python-docx** (DOCX)                        | Decided            |
+| RabbitMQ client  | **aio-pika** (async consumer; scale by adding worker containers) | Decided            |
+| Python           | **3.12+** (`python:3.12-slim` in Docker)                         | Decided            |
 
-**All infrastructure services must run through Docker.** Stack choices are decided together with the Owner in M0. Do not pick silently.
+**All infrastructure services must run through Docker.** Anything not listed above is decided together with the Owner. Do not pick silently.
+
+**Everything must be free.** No paid services and no credit card. If a service or library turns out to need payment or a card, stop and tell the Owner before proceeding. Gemini's free tier has rate limits: design for them (low worker concurrency, retry with backoff on 429, Redis caching). Use fake or sample CVs, not real people's CVs, while on the free tier.
 
 ## 6. Target Architecture (confirm and refine in M0)
 
@@ -110,11 +133,12 @@ Background jobs must never block the main application.
 Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the Owner has verified it and approved the checkbox update.
 
 ### M0: Planning and Decisions (no code)
+
 - [ ] Backend is **FastAPI (Python)**: confirm Python version, Pydantic for validation, and project layout (routers, services, repositories)
 - [ ] Frontend is **React (Vite) + TypeScript + Tailwind** (decided: simple SPA that talks to the FastAPI backend; SSR/SEO not needed for a recruiter dashboard). Confirm routing, data-fetching, and UI library choices with the Owner, offering 2-3 options each, and record the decision in `docs/DECISIONS.md`
-- [ ] Decide the Python libraries with the Owner, offering 2-3 options each with a recommendation: ORM and migrations (e.g. SQLAlchemy + Alembic), RabbitMQ client (e.g. aio-pika or pika, versus a framework like Celery), Redis client, scheduler (e.g. APScheduler versus a separate cron/beat container), PDF/DOCX parsing, Google API client
+- [ ] Python libraries. **Decided:** APScheduler (separate container), pypdf + python-docx, Google's official Gmail client, aio-pika. **Still to decide with the Owner (2-3 options each, with a recommendation):** ORM and migrations (e.g. SQLAlchemy + Alembic), Redis client
 - [ ] Decide the worker design: a separate worker container consuming RabbitMQ. Prefer an approach that lets the Owner clearly explain how queues, consumers, and acks work
-- [ ] Confirm LLM provider and cloud storage provider with the Owner
+- [ ] LLM provider and cloud storage. **Decided:** Gemini API free tier and Backblaze B2 via boto3 (Owner requires everything free). Record in `docs/DECISIONS.md` after the Owner approves the wording
 - [ ] Agree on repo structure (e.g. `apps/api`, `apps/worker`, `apps/web`, `docker-compose.yml`, `docs/`)
 - [ ] Agree on coding conventions, linting, and environment variable naming
 - [ ] Agree on the secrets approach: `.env` is never committed, `.env.example` is committed
@@ -122,6 +146,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back: overall system flow
 
 ### M1: Docker and Infrastructure Foundation
+
 - [ ] Dockerfiles for each application service (API, worker, frontend)
 - [ ] `docker-compose.yml` runs **PostgreSQL**, **RabbitMQ** (with management UI), **Redis**, **Adminer**, API, worker, and frontend
 - [ ] All infrastructure services run through Docker
@@ -133,6 +158,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back checkpoint
 
 ### M2: Database Design and Migrations
+
 - [ ] PostgreSQL schema designed for: users/recruiters, jobs (criteria), candidates, CV files (metadata and references only), processing jobs, analysis results, Gmail accounts/tokens, emails, email attachments
 - [ ] Migrations set up and runnable (up/down)
 - [ ] Constraints and indexes, including unique constraints to prevent duplicate email and attachment processing (e.g. Gmail message ID + attachment ID)
@@ -141,6 +167,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back checkpoint
 
 ### M3: Backend API Foundation
+
 - [ ] Clean, modular architecture (modules/layers agreed in M0)
 - [ ] Settings management (e.g. Pydantic settings), validation of inputs via Pydantic models, consistent error format
 - [ ] Authentication/authorization suitable for recruiters (scope agreed with the Owner)
@@ -150,6 +177,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back checkpoint
 
 ### M4: Job Criteria Configuration (Phase 1, Req 1)
+
 - [ ] Recruiters can create, view, edit, delete job positions
 - [ ] Configurable requirements: job position title, minimum years of professional experience, required technical skills, preferred technologies, education, other job-specific requirements
 - [ ] Each requirement marked **mandatory** or **preferred**
@@ -160,9 +188,10 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back checkpoint
 
 ### M5: CV Upload and Cloud Storage (Phase 1 Req 2; Phase 2 Req 4)
+
 - [ ] Recruiters can upload multiple CVs at once (approximately 10-15 initially)
 - [ ] Support **PDF and DOCX**; reject other types and oversized files with clear errors
-- [ ] Every manually uploaded CV is stored in cloud storage (AWS S3, GCS, or another suitable provider)
+- [ ] Every manually uploaded CV is stored in cloud storage (Backblaze B2, S3-compatible via `boto3`)
 - [ ] Only file references, URLs, and metadata are stored in PostgreSQL
 - [ ] Recruiters can access or download the original file through the application (e.g. signed URLs)
 - [ ] Graceful handling of storage failures
@@ -170,6 +199,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back checkpoint
 
 ### M6: RabbitMQ Asynchronous Processing (Phase 1 Background Processing)
+
 - [ ] Workflow implemented exactly: (1) recruiter uploads CVs, (2) backend stores files and creates processing jobs, (3) RabbitMQ queues the jobs, (4) background workers process the CVs, (5) AI evaluates each CV, (6) results are stored in PostgreSQL, (7) frontend displays updated rankings
 - [ ] CV analysis happens **only** asynchronously through RabbitMQ
 - [ ] Background jobs never block the main application
@@ -180,6 +210,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back checkpoint
 
 ### M7: AI-Powered CV Analysis and Explainable Scoring (Phase 1 Reqs 2 and 3)
+
 - [ ] Extract text from PDF and DOCX reliably
 - [ ] Extract relevant candidate information (name if available, contact details, skills, experience, education, qualifications)
 - [ ] Use an LLM to evaluate candidates against job requirements
@@ -195,12 +226,14 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back checkpoint
 
 ### M8: Redis Integration
+
 - [ ] Redis used for appropriate caching or temporary data (e.g. parsed CV text, LLM results keyed by file hash + criteria version, job criteria cache, rate limiting, short-lived status data)
 - [ ] Cache invalidation strategy defined and explained
 - [ ] Explanation: Redis, TTLs, cache-aside pattern, what should and should not be cached
 - [ ] Teach-Back checkpoint
 
 ### M9: Candidate Ranking and Management Dashboard (Phase 1 Req 3; Phase 2 Req 3, part 1)
+
 - [ ] Recruiters can view and sort all analyzed candidates
 - [ ] Recruiters can access extracted candidate information
 - [ ] Recruiters can see **why** a candidate received a particular score
@@ -211,6 +244,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back checkpoint
 
 ### M10: Gmail OAuth 2.0 Integration (Phase 2 Req 1)
+
 - [ ] Recruiters can connect their Gmail account using **Google OAuth 2.0**
 - [ ] Application can access authorized emails (least-privilege scopes, agreed with the Owner)
 - [ ] Identify emails containing candidate CVs
@@ -223,6 +257,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back checkpoint
 
 ### M11: Automated Gmail Monitoring (Phase 2 Req 2)
+
 - [ ] A background job checks Gmail **every 5 minutes**
 - [ ] Workflow implemented exactly: (1) check for new emails, (2) identify emails containing CV attachments, (3) download eligible attachments, (4) upload CVs to cloud storage, (5) save file metadata and references in PostgreSQL, (6) send CVs into the existing AI analysis workflow, (7) update candidate rankings automatically
 - [ ] The scheduler does not block the main application
@@ -232,12 +267,14 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] Teach-Back checkpoint
 
 ### M12: Email and CV Management Dashboard (Phase 2 Req 3)
+
 - [ ] Dashboard displays: candidate name (if extracted), sender email address, email subject and received date, attached CV filename, processing status, AI match score, original email reference, stored CV link
 - [ ] Recruiters can identify **new, pending, successfully processed, and failed** CVs (filters/badges)
 - [ ] Manually uploaded and Gmail-received CVs are visible in a coherent way
 - [ ] Teach-Back checkpoint
 
 ### M13: Hardening, Testing, and Documentation
+
 - [ ] Error handling reviewed end to end (AI, Gmail, storage, queue, database failures)
 - [ ] Security review: secrets, OAuth tokens, API keys, file validation, authorization, dependency risks
 - [ ] Scalability review: stateless services, worker scaling, indexes, queue concurrency
@@ -289,7 +326,10 @@ The work is judged on all of these. Keep them in mind in every proposal.
 - Treat CV text as untrusted input (guard against prompt injection and malicious files).
 - Do not add features, libraries, or abstractions that were not approved.
 
-## 11. Efficiency Notes (Codex free tier has limited usage)
+## 11. Efficiency Notes (Codex free tier has limited usage, 35-hour deadline)
+
+- Each batch should end in something runnable, not empty folders. Stay inside the current milestone.
+- Speed comes from short explanations and small approval cycles, never from skipping Section 1A.
 
 - Keep replies concise. Do not repeat this file or earlier context back.
 - Do not re-read large files unnecessarily. Read only what the current step needs.
@@ -309,8 +349,22 @@ At the beginning of every session:
 ## 13. Definition of Done (per milestone)
 
 A milestone is done only when:
+
 - Every requirement checkbox in it is verified by the Owner
 - The code runs (via Docker where applicable) and was verified with the Owner
 - Errors and edge cases for the milestone are handled
 - The Teach-Back checkpoint has been passed
 - The Owner has approved updating the checkboxes and docs
+
+## 14. Approved Decisions Log
+
+- Backend: FastAPI, Python 3.12
+- Frontend: React (Vite) + TypeScript + Tailwind
+- Scheduler: APScheduler in a separate container
+- Parsing: pypdf + python-docx
+- Gmail: Google's official client
+- RabbitMQ client: aio-pika
+- LLM: Gemini API free tier (replaces OpenAI)
+- Storage: Backblaze B2 via boto3 (replaces AWS S3)
+- Constraint: everything free, no card
+- Batch 1 (Docker infrastructure and runnable shell): approved in scope, but executed sub-step by sub-step with explain-then-"go" (Section 1A)
