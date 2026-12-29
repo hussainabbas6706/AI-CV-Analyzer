@@ -1,0 +1,114 @@
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+
+export type Requirement = {
+  requirement_text: string;
+  requirement_type: string;
+  importance: "mandatory" | "preferred";
+};
+
+export type Criteria = {
+  minimum_years_experience: number;
+  required_skills: string[];
+  preferred_skills: string[];
+  education: string | null;
+  not_required: string[];
+  other_requirements: Requirement[];
+};
+
+export type JobCriteria = {
+  public_id: string;
+  version: number;
+  criteria: Criteria;
+  is_active: boolean;
+  requirements: Array<Requirement & { public_id: string }>;
+};
+
+export type Job = {
+  public_id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  criteria: JobCriteria | null;
+};
+
+export type LoginResult = {
+  access_token: string;
+  token_type: string;
+};
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  token?: string | null,
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(`${API_URL}${path}`, { ...options, headers });
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const body = await response.json();
+      message = body.detail ?? message;
+    } catch {
+      message = response.statusText || message;
+    }
+    throw new Error(message);
+  }
+
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+export const api = {
+  register(email: string, displayName: string, password: string) {
+    return request("/api/v1/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ email, display_name: displayName, password }),
+    });
+  },
+  login(email: string, password: string) {
+    return request<LoginResult>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+  },
+  me(token: string) {
+    return request("/api/v1/auth/me", {}, token);
+  },
+  listJobs(token: string) {
+    return request<Job[]>("/api/v1/jobs", {}, token);
+  },
+  createJob(token: string, title: string, description: string | null, criteria: Criteria) {
+    return request<Job>(
+      "/api/v1/jobs",
+      {
+        method: "POST",
+        body: JSON.stringify({ title, description, criteria }),
+      },
+      token,
+    );
+  },
+  updateJob(
+    token: string,
+    publicId: string,
+    title: string,
+    description: string | null,
+    criteria: Criteria,
+  ) {
+    return request<Job>(
+      `/api/v1/jobs/${publicId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ title, description, criteria }),
+      },
+      token,
+    );
+  },
+  deleteJob(token: string, publicId: string) {
+    return request<void>(`/api/v1/jobs/${publicId}`, { method: "DELETE" }, token);
+  },
+};

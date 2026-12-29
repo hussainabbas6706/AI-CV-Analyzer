@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/api/client.ts","./src/auth/authcontext.tsx","./src/components/jobcriteriaform.tsx","./src/components/jobsdashboard.tsx","./src/components/loginpanel.tsx"],"version":"5.8.3"}
