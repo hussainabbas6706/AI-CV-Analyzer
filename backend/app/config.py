@@ -18,6 +18,11 @@ class Settings:
     rabbitmq_url: str
     redis_url: str
     processing_queue: str
+    jwt_secret: str
+    jwt_expire_minutes: int
+    auth_rate_limit: int
+    auth_rate_window_seconds: int
+    cors_origins: tuple[str, ...]
 
 
 def get_settings() -> Settings:
@@ -28,4 +33,16 @@ def get_settings() -> Settings:
         rabbitmq_url=_required("RABBITMQ_URL"),
         redis_url=_required("REDIS_URL"),
         processing_queue=os.getenv("PROCESSING_QUEUE", "cv.processing"),
+        jwt_secret=_required("JWT_SECRET"),
+        jwt_expire_minutes=int(os.getenv("JWT_EXPIRE_MINUTES", "60")),
+        auth_rate_limit=int(os.getenv("AUTH_RATE_LIMIT", "5")),
+        auth_rate_window_seconds=int(os.getenv("AUTH_RATE_WINDOW_SECONDS", "60")),
+        cors_origins=tuple(
+            origin.strip()
+            for origin in os.getenv(
+                "CORS_ORIGINS",
+                "http://127.0.0.1:5173,http://localhost:5173",
+            ).split(",")
+            if origin.strip()
+        ),
     )
