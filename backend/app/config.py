@@ -23,6 +23,11 @@ class Settings:
     auth_rate_limit: int
     auth_rate_window_seconds: int
     cors_origins: tuple[str, ...]
+    b2_endpoint: str | None
+    b2_bucket: str | None
+    b2_access_key: str | None
+    b2_secret_key: str | None
+    cv_max_size_bytes: int
 
 
 def get_settings() -> Settings:
@@ -45,4 +50,9 @@ def get_settings() -> Settings:
             ).split(",")
             if origin.strip()
         ),
+        b2_endpoint=os.getenv("B2_ENDPOINT"),
+        b2_bucket=os.getenv("B2_BUCKET"),
+        b2_access_key=os.getenv("B2_ACCESS_KEY"),
+        b2_secret_key=os.getenv("B2_SECRET_KEY"),
+        cv_max_size_bytes=int(os.getenv("CV_MAX_SIZE_MB", "15")) * 1024 * 1024,
     )
