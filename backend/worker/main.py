@@ -11,9 +11,12 @@ from aio_pika.abc import AbstractIncomingMessage
 
 from app.config import get_settings
 from app.core.cv_parser import parse_cv_bytes
+from app.core.groq import analyze_cv
 from app.core.rabbitmq import declare_processing_queues
 from app.db.session import get_session_factory
+from app.models.core import AnalysisResult, Resume
 from app.repositories.cv_repository import CvRepository
+from app.repositories.job_repository import JobRepository
 from app.services.storage_service import StorageService
 
 
@@ -34,11 +37,73 @@ async def process_cv_payload(payload: dict[str, Any]) -> None:
         )
         if processing_job is None or processing_job.cv_file is None:
             raise LookupError("CV record was not found")
+        if processing_job.job_id is None:
+            raise LookupError("CV processing job has no associated job")
         storage_key = processing_job.cv_file.storage_key
         mime_type = processing_job.cv_file.mime_type
+        job = await JobRepository(session).get_by_id_for_owner(
+            job_id=processing_job.job_id,
+            owner_id=owner_id,
+        )
+        if job is None:
+            raise LookupError("Job was not found")
+        active_criteria = next(
+            (criteria for criteria in job.criteria if criteria.is_active),
+            None,
+        )
+        if active_criteria is None:
+            raise LookupError("Job has no active criteria")
+        criteria = {
+            **active_criteria.criteria,
+            "requirements": [
+                {
+                    "requirement_text": requirement.requirement_text,
+                    "requirement_type": requirement.requirement_type,
+                    "importance": requirement.importance,
+                }
+                for requirement in active_criteria.requirements
+            ],
+        }
 
     content = StorageService().download_bytes(key=storage_key)
-    parse_cv_bytes(content=content, mime_type=mime_type)
+    cv_text = parse_cv_bytes(content=content, mime_type=mime_type)
+    analysis = await analyze_cv(cv_text=cv_text, criteria=criteria)
+
+    async with session_factory() as session:
+        repository = CvRepository(session)
+        processing_job = await repository.get_processing_job_for_cv(
+            cv_public_id=cv_public_id,
+            owner_id=owner_id,
+        )
+        if processing_job is None or processing_job.cv_file is None:
+            raise LookupError("CV record disappeared")
+        existing_analysis = await repository.get_analysis_for_processing_job(
+            processing_job_id=processing_job.id
+        )
+        if existing_analysis is not None:
+            return
+
+        resume = Resume(
+            name=analysis.candidate_name,
+            email=analysis.candidate_email,
+            phone=analysis.candidate_phone,
+            extracted_data=analysis.extracted_data,
+        )
+        session.add(resume)
+        await session.flush()
+
+        processing_job.cv_file.resume_id = resume.id
+        session.add(
+            AnalysisResult(
+                processing_job_id=processing_job.id,
+                resume_id=resume.id,
+                job_id=processing_job.job_id,
+                score=analysis.match_score,
+                structured_output=analysis.model_dump(mode="json"),
+                explanation=analysis.reasoning_summary,
+            )
+        )
+        await session.commit()
 
 
 async def recover_stale_jobs_periodically(

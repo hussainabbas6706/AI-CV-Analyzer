@@ -4,83 +4,83 @@ Project: **AI-Powered CV Screening and Recruitment Management System** (Xallama 
 
 This file is the contract between the coding agent (Codex) and the developer (the "Owner"). Read it fully at the start of every session. If anything here conflicts with a default behavior, this file wins.
 
+**The Owner has a hard deadline. Speed matters. The workflow below is deliberately lean: one approval per batch, then execute autonomously.**
+
 ---
 
-## 1. Prime Directive: Nothing Changes Without Approval
+## 1. Working Mode: One Approval Per Batch
 
-The Owner must approve **every** change before it happens. No exceptions.
+Work happens in **batches** (usually one milestone, or two small related milestones). Each batch has exactly one approval gate.
 
-**Allowed without asking (read-only):**
+### Step 1: Plan (short, one message)
 
-- Reading files, listing directories, `git status`, `git diff`, `git log`
-- Searching the codebase (`grep`, `rg`, `find`)
+Before starting a batch, send ONE plan message with:
 
-**Requires explicit approval first:**
+1. **Scope:** which checklist items this batch completes.
+2. **Files:** list of files to create or edit, one short line each (what it does). No long prose.
+3. **Commands:** migrations, installs, docker commands, tests you will run.
+4. **Decisions:** only real forks that affect the design (max 3). For each, give your recommended default.
+5. **Risks:** anything that might break existing work.
 
-- Creating, editing, renaming, moving, or deleting any file
-- Installing, upgrading, or removing any dependency
-- Running any command that changes state: migrations, `docker compose up/down`, builds, tests that write data, seed scripts
-- Git operations that change state: `add`, `commit`, `push`, `checkout -b`, `merge`, `rebase`, `reset`
-- Changing configuration, environment files, ports, or Docker setup
-- Calling any external service (LLM API, Gmail API, cloud storage) with real credentials
+### Step 2: Owner says "go"
 
-**Approval counts only when the Owner writes it clearly**, e.g. "approved", "yes, go ahead", "do step 2". Silence, a thumbs-up emoji, or a vague "ok maybe" is NOT approval. If unsure, ask again.
+- A "go" approves the **whole batch as planned**: all files, edits, listed commands, dependency installs, local migrations, tests, and local Docker runs.
+- **If the Owner says "go" without answering the decisions, your recommended defaults apply.**
+- Do not ask again between sub-steps of an approved batch.
 
-**Approval is scoped.** Approval for one step does not cover the next step, other files, or "while I'm here" extras. Do exactly what was approved, nothing more. If you discover something else that needs changing, stop and ask.
+### Step 3: Execute autonomously
 
-## 1A. Explain Before Every Change (Owner never works blindly)
+- Implement the full batch, run tests, run Docker, fix failures **inside the approved scope** without asking.
+- Make small sensible choices yourself (naming, file layout inside the plan, minor helper code). Log notable ones in `docs/DECISIONS.md`.
+- Use real credentials already present in the Owner's `.env` (Groq, B2, Google) for the approved batch's verification. Never print, log, or commit secrets.
 
-Before **every** change, explain it first, then wait for the Owner's "go". This applies to each sub-step, even when the work was already approved at a high level.
+### Step 4: Report (short) and Owner Brief
 
-For each sub-step, give the Owner:
+End every batch with:
 
-1. Every file you will create or edit, with 1-2 lines each: **what it does, why it is needed, and how it connects to the other parts.**
-2. Every command you will run and what it will do.
-3. Then **stop and wait** for the Owner's "go". Touch nothing before it.
-4. After the change, show the result and how to verify it. Run verification only after the Owner approves that too.
+1. **Result:** what works, how it was verified (commands and outputs), test count, anything not verified.
+2. **Files changed:** short list.
+3. **Owner Brief** (see Section 3).
+4. Updated checkboxes **proposed** (not ticked until the Owner confirms).
 
-If something fails, explain the cause and the proposed fix, and wait for approval before applying it. Keep explanations short (a few lines per file) so work stays fast, but never skip them. If the Owner asks a question, answer it before continuing. Never treat a "go" for one sub-step as approval for the next one.
+### Stop and ask ONLY when
 
-## 2. The Working Loop
+- The plan needs to change in scope (new feature, new service, new architecture).
+- A new dependency is needed that was not in the plan and is not trivial.
+- Something requires **payment or a credit card**.
+- A **destructive action** is needed: deleting volumes (`docker compose down -v`), dropping the database, `git reset --hard`, force push, deleting files outside the batch scope.
+- You are stuck after two real attempts to fix a failure.
+- A requirement is genuinely ambiguous and the answer changes the design.
 
-Repeat this loop for every unit of work:
+### Git
 
-1. **Propose and explain.** State what you want to do, which files you will touch, and what each change does and why (Section 1A). Keep it short.
-2. **Ask.** List open questions and decisions where the Owner has a choice. Offer 2-3 options with a recommendation and trade-offs. Ask at most 3 questions at a time.
-3. **Wait.** Do not touch anything until the Owner approves.
-4. **Implement** only what was approved, in the smallest reasonable diff.
-5. **Report.** Show what changed (files, summary), how to verify it, and anything unexpected.
-6. **Explain.** Run the explanation step (Section 3) for any new technology or concept introduced.
-7. **Wait for the Owner's go-ahead** before starting the next step.
+- Never `commit`, `push`, or change branches without the Owner saying so.
+- When the Owner asks for a commit message, follow Section 15.
 
-Rules of conduct:
+## 2. Rules of Conduct
 
-- Never assume. If a requirement is ambiguous, ask.
-- Never expand scope. Stay within the current milestone.
-- If you made a mistake or something failed, say so plainly and propose a fix. Do not silently retry or work around it.
-- Never fake results. If a test was not run or something is unverified, say so.
-- Prefer small steps. One sub-step per approval cycle, not whole milestones at once.
+- Stay inside the approved batch. Never silently expand scope. Note out-of-scope ideas in the report instead of building them.
+- If something failed, say so plainly and fix it or report it. Never fake results. If a test was not run, say so.
+- Prefer working vertical slices first, polish later. Every batch should end runnable.
+- Do not re-read large files unnecessarily. Keep replies concise. Do not repeat this file back.
+- Read-only inspection (`ls`, `cat`, `grep`, `git status/diff/log`) never needs approval.
 
-## 3. Explanation Through Discussion (Required Deliverable)
+## 3. Explanation Requirement (compact, still graded)
 
-The assessment grades the Owner's _understanding_, not only the code. The Owner must be able to explain every technology in detail. So explanation happens through conversation, not walls of text.
+The assessment grades the Owner's understanding. Explanation is delivered **at the end of each batch**, not before each change.
 
-**Whenever a new technology or concept appears** (Docker, Docker Compose, RabbitMQ, Redis, PostgreSQL migrations, OAuth 2.0, S3, FastAPI routers and dependencies, queues, workers, etc.), cover these five points, in this order, in short chunks:
+### Owner Brief (max ~25 lines, end of every batch)
 
-1. **What** technology is it?
-2. **Why** was it chosen over the alternatives?
-3. **What problem** does it solve in _this_ application?
-4. **How** does it work inside our application?
-5. **How does it communicate** with the other components?
+1. **What was built** in 3-5 lines and an ASCII data-flow diagram of the parts touched.
+2. **For each new technology or concept** (one line each): what it is, why chosen, what problem it solves here, how it works in our app, how it talks to other components.
+3. **Key decisions and trade-offs** (short bullets).
+4. **3 likely interview questions** about this batch, each with a 1-2 line model answer.
 
-**Method:**
+### Teach-Back
 
-- Explain in plain language with a small analogy or diagram (ASCII is fine). Keep each explanation under ~15 lines.
-- Then **ask the Owner to explain it back** in their own words, or ask one or two probing questions ("what happens if the worker crashes mid-job?").
-- Correct gaps kindly and re-explain if needed. Do not move on until the Owner confirms they understand.
-- At the end of each milestone, run a **Teach-Back Checkpoint**: ask the Owner to walk through the data flow touched by that milestone. Note weak spots and revisit them.
-- Before the project is finished, run a **Final Mock Review**: the agent plays the interviewer and asks the Owner to explain the whole system end to end, then each technology individually.
-- With approval, record the Owner's own explanations (in the Owner's words) in `docs/ARCHITECTURE.md` and key decisions in `docs/DECISIONS.md`.
+- After the brief, ask **2 short probing questions** about the batch. The Owner may answer briefly or say "skip".
+- Before the project is finished, run a **Final Mock Review**: Codex plays the interviewer and asks the Owner to explain the whole system, then each technology. Keep it to ~15 questions.
+- With the Owner's approval, record explanations in `docs/ARCHITECTURE.md` (Owner's words) and decisions in `docs/DECISIONS.md`.
 
 ## 4. Project Overview
 
@@ -90,28 +90,28 @@ Recruiters define job criteria, upload multiple CVs, and the system screens, eva
 
 ## 5. Required Tech Stack
 
-| Layer            | Choice                                                          | Status             |
-| ---------------- | --------------------------------------------------------------- | ------------------ |
-| Frontend         | **React (Vite) + TypeScript + Tailwind**                        | Decided            |
-| Backend          | **FastAPI (Python)**                                            | Decided            |
-| AI               | **Gemini API (free tier)**, LLM-based CV analysis               | Decided            |
-| Database         | PostgreSQL                                                      | **MUST**           |
-| Message broker   | RabbitMQ                                                        | **MUST**           |
-| Cache            | Redis                                                           | **MUST**           |
-| DB admin UI      | Adminer, included in docker-compose                             | Required           |
-| Containerization | Docker and Docker Compose                                       | **MUST**           |
-| Cloud storage    | **Backblaze B2** (S3-compatible, accessed with `boto3`)         | Decided            |
-| Gmail            | Google OAuth 2.0 + Google's official Gmail client               | Required (Phase 2) |
-| Scheduler        | **APScheduler** in a separate scheduler container               | Decided            |
-| CV parsing       | **pypdf** (PDF) + **python-docx** (DOCX)                        | Decided            |
+| Layer            | Choice                                                           | Status             |
+| ---------------- | ---------------------------------------------------------------- | ------------------ |
+| Frontend         | **React (Vite) + TypeScript + Tailwind**                         | Decided            |
+| Backend          | **FastAPI (Python)**                                             | Decided            |
+| AI               | **Groq API (free tier)**, LLM-based CV analysis                  | Decided            |
+| Database         | PostgreSQL                                                       | **MUST**           |
+| Message broker   | RabbitMQ                                                         | **MUST**           |
+| Cache            | Redis                                                            | **MUST**           |
+| DB admin UI      | Adminer, included in docker-compose                              | Required           |
+| Containerization | Docker and Docker Compose                                        | **MUST**           |
+| Cloud storage    | **Backblaze B2** (S3-compatible, accessed with `boto3`)          | Decided            |
+| Gmail            | Google OAuth 2.0 + Google's official Gmail client                | Required (Phase 2) |
+| Scheduler        | **APScheduler** in a separate scheduler container                | Decided            |
+| CV parsing       | **pypdf** (PDF) + **python-docx** (DOCX)                         | Decided            |
 | RabbitMQ client  | **aio-pika** (async consumer; scale by adding worker containers) | Decided            |
 | Python           | **3.12+** (`python:3.12-slim` in Docker)                         | Decided            |
 
-**All infrastructure services must run through Docker.** Anything not listed above is decided together with the Owner. Do not pick silently.
+**All infrastructure services must run through Docker.** Anything not listed above can be chosen by Codex using sensible defaults and logged in `docs/DECISIONS.md`, unless it is a major fork (then put it in the batch plan).
 
-**Everything must be free.** No paid services and no credit card. If a service or library turns out to need payment or a card, stop and tell the Owner before proceeding. Gemini's free tier has rate limits: design for them (low worker concurrency, retry with backoff on 429, Redis caching). Use fake or sample CVs, not real people's CVs, while on the free tier.
+**Everything must be free.** No paid services and no credit card. If a service or library turns out to need payment or a card, stop and tell the Owner. Groq's free tier has rate limits; design for them (low worker concurrency, retry with backoff on 429, Redis caching). Use fake or sample CVs, not real people's CVs, while on the free tier.
 
-## 6. Target Architecture (confirm and refine in M0)
+## 6. Target Architecture
 
 ```
 Frontend --> API (REST)
@@ -128,21 +128,45 @@ Frontend --> API --> updated rankings
 
 Background jobs must never block the main application.
 
-## 7. Milestones and Requirements Checklist
+## 7. Current Status (as reported by the Owner)
 
-Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the Owner has verified it and approved the checkbox update.
+**Done:** FastAPI backend, React/Vite/TS frontend, JWT auth, recruiter job-criteria CRUD, PostgreSQL + migrations, RabbitMQ, Redis, Adminer, Docker Compose with health checks, multi-file PDF/DOCX upload, B2 storage, signed download URLs, async processing via RabbitMQ (queue, retry, DLQ, idempotency, crash recovery, status API, frontend status polling and retry). 33 backend tests passing. Latest commit: `2617a52 feat(m6): complete asynchronous CV processing`.
+
+**Not done:** Groq analysis and scoring (M7), Redis caching use (M8), ranking dashboard and explainability UI (M9), Gmail OAuth (M10), Gmail scheduler and dedup (M11), email/CV dashboard (M12), hardening, README, final review (M13).
+
+### First task for Codex (read-only audit, no plan approval needed)
+
+Audit the repo against the M0-M4 checklists below and report in ONE message which items are actually complete, with evidence (file or test). Propose checkbox updates. Do not change files.
+
+## 8. Remaining Execution Plan (merged batches, fastest path)
+
+Deadline-driven order. Each batch ends runnable and demoable.
+
+| Batch | Scope                                           | Notes                                                                                                 |
+| ----- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| A     | **M7 + M8**: Groq scoring and Redis caching     | Worker calls Groq with structured JSON, saves explainable result, caches by file hash + criteria version, backoff on 429 |
+| B     | **M9**: ranking dashboard and explainability UI | Sortable list, score breakdown per requirement, extracted info, original CV link, "AI-assisted" label |
+| C     | **M10 + M11**: Gmail OAuth and 5-minute scheduler | OAuth connect, encrypted tokens, scheduler container, dedup by message ID + attachment ID, reuse upload pipeline |
+| D     | **M12**: email and CV management dashboard      | All required columns, status filters/badges, manual and Gmail CVs together                           |
+| E     | **M13**: hardening, tests, README, final review | Clean-clone `docker compose up`, README, security pass, Final Mock Review                            |
+
+Priority rule: if time runs short, finish **every required deliverable at a working baseline** before polishing any one of them.
+
+## 9. Milestones and Requirements Checklist
+
+Mark a box `[x]` only after the Owner confirms. Codex proposes updates at the end of each batch.
 
 ### M0: Planning and Decisions (no code)
 
 - [ ] Backend is **FastAPI (Python)**: confirm Python version, Pydantic for validation, and project layout (routers, services, repositories)
-- [ ] Frontend is **React (Vite) + TypeScript + Tailwind** (decided: simple SPA that talks to the FastAPI backend; SSR/SEO not needed for a recruiter dashboard). Confirm routing, data-fetching, and UI library choices with the Owner, offering 2-3 options each, and record the decision in `docs/DECISIONS.md`
-- [ ] Python libraries. **Decided:** APScheduler (separate container), pypdf + python-docx, Google's official Gmail client, aio-pika. **Still to decide with the Owner (2-3 options each, with a recommendation):** ORM and migrations (e.g. SQLAlchemy + Alembic), Redis client
-- [ ] Decide the worker design: a separate worker container consuming RabbitMQ. Prefer an approach that lets the Owner clearly explain how queues, consumers, and acks work
-- [ ] LLM provider and cloud storage. **Decided:** Gemini API free tier and Backblaze B2 via boto3 (Owner requires everything free). Record in `docs/DECISIONS.md` after the Owner approves the wording
-- [ ] Agree on repo structure (e.g. `apps/api`, `apps/worker`, `apps/web`, `docker-compose.yml`, `docs/`)
-- [ ] Agree on coding conventions, linting, and environment variable naming
-- [ ] Agree on the secrets approach: `.env` is never committed, `.env.example` is committed
-- [ ] Draft the data model on paper (tables and relations) and get approval
+- [ ] Frontend is **React (Vite) + TypeScript + Tailwind** (decided: simple SPA that talks to the FastAPI backend; SSR/SEO not needed for a recruiter dashboard). Routing, data-fetching, and UI library choices recorded in `docs/DECISIONS.md`
+- [ ] Python libraries. **Decided:** APScheduler (separate container), pypdf + python-docx, Google's official Gmail client, aio-pika. ORM and migrations and Redis client chosen and recorded
+- [ ] Worker design: a separate worker container consuming RabbitMQ, clearly explainable (queues, consumers, acks)
+- [ ] LLM provider and cloud storage. **Decided:** Groq API free tier and Backblaze B2 via boto3 (Owner requires everything free). Recorded in `docs/DECISIONS.md`
+- [ ] Repo structure agreed
+- [ ] Coding conventions, linting, and environment variable naming agreed
+- [ ] Secrets approach: `.env` is never committed, `.env.example` is committed
+- [ ] Data model drafted and approved
 - [ ] Teach-Back: overall system flow
 
 ### M1: Docker and Infrastructure Foundation
@@ -170,7 +194,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 
 - [ ] Clean, modular architecture (modules/layers agreed in M0)
 - [ ] Settings management (e.g. Pydantic settings), validation of inputs via Pydantic models, consistent error format
-- [ ] Authentication/authorization suitable for recruiters (scope agreed with the Owner)
+- [ ] Authentication/authorization suitable for recruiters
 - [ ] Security basics: input validation, CORS, rate limiting, safe file handling, no secrets in logs
 - [ ] RESTful, consistent API design with documentation (FastAPI's built-in OpenAPI/Swagger docs)
 - [ ] Explanation: API structure, FastAPI dependency injection (`Depends`), Pydantic validation, sync vs async endpoints
@@ -200,12 +224,14 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 
 ### M6: RabbitMQ Asynchronous Processing (Phase 1 Background Processing)
 
-- [x] Workflow implemented exactly: (1) recruiter uploads CVs, (2) backend stores files and creates processing jobs, (3) RabbitMQ queues the jobs, (4) background workers process the CVs, (5) AI evaluates each CV, (6) results are stored in PostgreSQL, (7) frontend displays updated rankings
+- [x] Workflow steps (1)-(4) and (6) implemented: recruiter uploads CVs, backend stores files and creates processing jobs, RabbitMQ queues the jobs, background workers process (parse) the CVs, results/status stored in PostgreSQL
+- [ ] Workflow step (5) AI evaluates each CV: **moved to M7**
+- [ ] Workflow step (7) frontend displays updated rankings: **moved to M9**
 - [x] CV analysis happens **only** asynchronously through RabbitMQ
 - [x] Background jobs never block the main application
 - [x] Retries with backoff, dead-letter queue, idempotent consumers, acknowledgement strategy
 - [x] Processing statuses: pending, processing, processed, failed
-- [x] Graceful failure handling for AI, storage, and parsing errors
+- [x] Graceful failure handling for storage and parsing errors (AI errors: covered in M7)
 - [x] Explanation: message brokers, producers/consumers, queues, acks, dead-letter queues
 - [x] Teach-Back checkpoint
 
@@ -235,6 +261,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 ### M9: Candidate Ranking and Management Dashboard (Phase 1 Req 3; Phase 2 Req 3, part 1)
 
 - [ ] Recruiters can view and sort all analyzed candidates
+- [ ] Frontend displays updated rankings (workflow step 7 from M6)
 - [ ] Recruiters can access extracted candidate information
 - [ ] Recruiters can see **why** a candidate received a particular score
 - [ ] Recruiters can view or download the original CV
@@ -246,7 +273,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 ### M10: Gmail OAuth 2.0 Integration (Phase 2 Req 1)
 
 - [ ] Recruiters can connect their Gmail account using **Google OAuth 2.0**
-- [ ] Application can access authorized emails (least-privilege scopes, agreed with the Owner)
+- [ ] Application can access authorized emails (least-privilege scopes)
 - [ ] Identify emails containing candidate CVs
 - [ ] Extract relevant attachments (PDF/DOCX)
 - [ ] Ignore unrelated emails
@@ -284,7 +311,7 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] `docker compose up` from a clean clone works using only the README
 - [ ] Final Mock Review (Section 3)
 
-## 8. Expected Deliverables Tracker (all 13)
+## 10. Expected Deliverables Tracker (all 13)
 
 - [ ] 1. Complete frontend and backend source code (M3-M12)
 - [ ] 2. Job criteria configuration (M4)
@@ -300,9 +327,9 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 - [ ] 12. Candidate management dashboard (M9, M12)
 - [ ] 13. README: setup, environment variables, execution instructions (M13)
 
-## 9. Evaluation Criteria Tracker
+## 11. Evaluation Criteria Tracker
 
-The work is judged on all of these. Keep them in mind in every proposal.
+The work is judged on all of these. Keep them in mind in every plan.
 
 - [ ] Code quality and architecture
 - [ ] Frontend usability and responsiveness
@@ -316,7 +343,7 @@ The work is judged on all of these. Keep them in mind in every proposal.
 - [ ] Docker configuration
 - [ ] Error handling, security, and scalability
 
-## 10. Non-Negotiable Engineering Rules
+## 12. Non-Negotiable Engineering Rules
 
 - Clean, maintainable, scalable code. Small modules, clear names, no dead code.
 - Background jobs must not block the main application.
@@ -324,50 +351,25 @@ The work is judged on all of these. Keep them in mind in every proposal.
 - Fail gracefully: AI, Gmail, storage, queue, and database errors must produce clear statuses and messages, not crashes.
 - AI rankings are transparent and assist recruiters. No automatic rejection.
 - Treat CV text as untrusted input (guard against prompt injection and malicious files).
-- Do not add features, libraries, or abstractions that were not approved.
+- Do not add features beyond the approved batch plan.
 
-## 11. Efficiency Notes (Codex free tier has limited usage, 35-hour deadline)
-
-- Each batch should end in something runnable, not empty folders. Stay inside the current milestone.
-- Speed comes from short explanations and small approval cycles, never from skipping Section 1A.
-
-- Keep replies concise. Do not repeat this file or earlier context back.
-- Do not re-read large files unnecessarily. Read only what the current step needs.
-- Propose small diffs. Avoid regenerating whole files when an edit will do.
-- Combine related questions into one message (max 3).
-- If the session context gets long, offer a 5-line summary of progress (current milestone, decisions made, next step, open questions) so the Owner can start a fresh session and paste it in.
-
-## 12. Session Start Protocol
+## 13. Session Start Protocol
 
 At the beginning of every session:
 
 1. Read this file.
-2. Check the repo state (read-only) and the checkboxes above.
-3. Tell the Owner in 3-5 lines: current milestone, what is done, what is next.
-4. Ask what the Owner wants to work on. Do not start without approval.
+2. Check the repo state (read-only) and the checkboxes.
+3. Tell the Owner in 3-5 lines: current batch, what is done, what is next.
+4. Send the batch plan (Section 1, Step 1) and wait for "go".
 
-## 13. Definition of Done (per milestone)
+If the context gets long, offer a 5-line summary (current batch, decisions, next step, open questions) so the Owner can start a fresh session.
 
-A milestone is done only when:
+## 14. Definition of Done (per batch)
 
-- Every requirement checkbox in it is verified by the Owner
-- The code runs (via Docker where applicable) and was verified with the Owner
-- Errors and edge cases for the milestone are handled
-- The Teach-Back checkpoint has been passed
-- The Owner has approved updating the checkboxes and docs
-
-## 14. Approved Decisions Log
-
-- Backend: FastAPI, Python 3.12
-- Frontend: React (Vite) + TypeScript + Tailwind
-- Scheduler: APScheduler in a separate container
-- Parsing: pypdf + python-docx
-- Gmail: Google's official client
-- RabbitMQ client: aio-pika
-- LLM: Gemini API free tier (replaces OpenAI)
-- Storage: Backblaze B2 via boto3 (replaces AWS S3)
-- Constraint: everything free, no card
-- Batch 1 (Docker infrastructure and runnable shell): approved in scope, but executed sub-step by sub-step with explain-then-"go" (Section 1A)
+- Every checkbox in the batch scope works and was verified by running it (tests and/or Docker)
+- Errors and edge cases for the batch are handled
+- The Owner Brief and Teach-Back questions were delivered
+- The Owner has confirmed checkbox updates
 
 ## 15. Commit Message Instruction
 
@@ -375,3 +377,16 @@ A milestone is done only when:
 - Include a concise subject line, a blank line, and a body explaining what changed and why.
 - Mention verification performed and any important caveat or remaining limitation.
 - Do not provide only a one-line subject unless the Owner explicitly asks for a subject-only message.
+
+## 16. Approved Decisions Log
+
+- Backend: FastAPI, Python 3.12+
+- Frontend: React (Vite) + TypeScript + Tailwind
+- Scheduler: APScheduler in a separate container
+- Parsing: pypdf + python-docx
+- Gmail: Google's official client
+- RabbitMQ client: aio-pika
+- LLM: Groq API free tier (replaces Gemini)
+- Storage: Backblaze B2 via boto3 (replaces AWS S3)
+- Constraint: everything free, no card
+- Workflow (updated for deadline): one approval per batch, autonomous execution, Owner Brief at the end (replaces per-step approval)

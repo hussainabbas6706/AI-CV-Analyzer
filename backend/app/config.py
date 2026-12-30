@@ -24,6 +24,8 @@ class Settings:
     processing_retry_delay_seconds: int
     processing_stale_timeout_seconds: int
     processing_recovery_interval_seconds: int
+    groq_api_key: str | None
+    groq_model: str
     jwt_secret: str
     jwt_expire_minutes: int
     auth_rate_limit: int
@@ -59,6 +61,8 @@ def get_settings() -> Settings:
         processing_recovery_interval_seconds=int(
             os.getenv("PROCESSING_RECOVERY_INTERVAL_SECONDS", "30")
         ),
+        groq_api_key=os.getenv("GROQ_API_KEY"),
+        groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
         jwt_secret=_required("JWT_SECRET"),
         jwt_expire_minutes=int(os.getenv("JWT_EXPIRE_MINUTES", "60")),
         auth_rate_limit=int(os.getenv("AUTH_RATE_LIMIT", "5")),

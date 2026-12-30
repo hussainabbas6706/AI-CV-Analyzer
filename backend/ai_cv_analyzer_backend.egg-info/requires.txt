@@ -5,6 +5,7 @@ bcrypt<5.0,>=4.0
 boto3<2.0,>=1.35
 email-validator<3.0,>=2.0
 fastapi<1.0,>=0.115
+groq<1,>=0.31
 pydantic<3.0,>=2.0
 pyjwt<3.0,>=2.9
 pypdf<6,>=5

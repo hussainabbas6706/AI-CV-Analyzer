@@ -42,6 +42,21 @@ class JobRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
+    async def get_by_id_for_owner(
+        self,
+        *,
+        job_id: int,
+        owner_id: int,
+    ) -> Job | None:
+        result = await self.session.execute(
+            select(Job)
+            .where(Job.id == job_id, Job.owner_id == owner_id)
+            .options(
+                selectinload(Job.criteria).selectinload(JobCriteria.requirements)
+            )
+        )
+        return result.scalar_one_or_none()
+
     async def create_criteria(self, *, job_id: int, criteria: dict, requirements: list[dict]) -> JobCriteria:
         latest = await self.session.execute(
             select(JobCriteria.version)

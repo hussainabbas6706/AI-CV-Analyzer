@@ -18,6 +18,7 @@ app/api/v1/cvs.py
 app/api/v1/jobs.py
 app/api/v1/router.py
 app/core/__init__.py
+app/core/cv_parser.py
 app/core/errors.py
 app/core/file_validation.py
 app/core/logging.py
@@ -43,6 +44,7 @@ app/services/job_service.py
 app/services/storage_service.py
 tests/test_auth.py
 tests/test_auth_api.py
+tests/test_cv_parser.py
 tests/test_cvs_api.py
 tests/test_database_dependency.py
 tests/test_file_validation.py

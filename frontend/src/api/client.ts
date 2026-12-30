@@ -51,6 +51,13 @@ export type CvFile = {
   heartbeat_at: string | null;
 };
 
+export type CvAnalysis = {
+  public_id: string;
+  score: number | null;
+  structured_output: Record<string, unknown>;
+  explanation: string | null;
+};
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -147,9 +154,10 @@ export const api = {
   deleteJob(token: string, publicId: string) {
     return request<void>(`/api/v1/jobs/${publicId}`, { method: "DELETE" }, token);
   },
-  uploadCvs(token: string, files: File[]) {
+  uploadCvs(token: string, files: File[], jobId: string) {
     const formData = new FormData();
     files.forEach((file) => formData.append("files", file));
+    formData.append("job_id", jobId);
     return uploadRequest<CvFile[]>("/api/v1/cvs/upload", formData, token);
   },
   listCvs(token: string) {
@@ -168,5 +176,15 @@ export const api = {
       { method: "POST" },
       token,
     );
+  },
+  getCvAnalysis(token: string, publicId: string) {
+    return request<CvAnalysis>(
+      `/api/v1/cvs/${publicId}/analysis`,
+      {},
+      token,
+    );
+  },
+  deleteCv(token: string, publicId: string) {
+    return request<void>(`/api/v1/cvs/${publicId}`, { method: "DELETE" }, token);
   },
 };

@@ -38,11 +38,18 @@ def test_upload_cv_rejects_unsupported_file(monkeypatch) -> None:
             pass
 
     monkeypatch.setattr("app.api.v1.cvs.StorageService", FakeStorage)
+    monkeypatch.setattr(
+        "app.api.v1.cvs.JobRepository",
+        lambda _: SimpleNamespace(
+            get_for_owner=AsyncMock(return_value=SimpleNamespace(id=11))
+        ),
+    )
 
     try:
         response = client.post(
             "/api/v1/cvs/upload",
             files={"files": ("resume.txt", b"resume", "text/plain")},
+            data={"job_id": str(uuid4())},
         )
     finally:
         app.dependency_overrides.clear()
@@ -88,8 +95,9 @@ def test_upload_cv_stores_object_and_returns_metadata(monkeypatch) -> None:
             )
             return cv_file
 
-        async def create_processing_job(self, *, cv_file_id):
+        async def create_processing_job(self, *, cv_file_id, job_id=None):
             assert cv_file_id == 101
+            assert job_id == 11
             return SimpleNamespace(
                 status="pending",
                 error_message=None,
@@ -97,6 +105,12 @@ def test_upload_cv_stores_object_and_returns_metadata(monkeypatch) -> None:
                 heartbeat_at=None,
             )
 
+    monkeypatch.setattr(
+        "app.api.v1.cvs.JobRepository",
+        lambda _: SimpleNamespace(
+            get_for_owner=AsyncMock(return_value=SimpleNamespace(id=11))
+        ),
+    )
     monkeypatch.setattr("app.api.v1.cvs.StorageService", FakeStorage)
     monkeypatch.setattr("app.api.v1.cvs.CvRepository", FakeRepository)
     monkeypatch.setattr(
@@ -111,6 +125,7 @@ def test_upload_cv_stores_object_and_returns_metadata(monkeypatch) -> None:
         response = client.post(
             "/api/v1/cvs/upload",
             files={"files": ("resume.pdf", b"%PDF-1.4 test", "application/pdf")},
+            data={"job_id": str(uuid4())},
         )
     finally:
         app.dependency_overrides.clear()
@@ -199,3 +214,122 @@ def test_list_cvs_returns_only_owner_records(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.json()[0]["public_id"] == str(public_id)
     assert response.json()[0]["processing_status"] is None
+
+
+def test_get_cv_analysis_returns_result_for_owner(monkeypatch) -> None:
+    cv_public_id = uuid4()
+    analysis_public_id = uuid4()
+    session = SimpleNamespace()
+    owner = SimpleNamespace(id=7)
+
+    class FakeRepository:
+        def __init__(self, _: object) -> None:
+            pass
+
+        async def get_analysis_for_owner(self, *, cv_public_id, owner_id):
+            assert owner_id == 7
+            return SimpleNamespace(
+                public_id=analysis_public_id,
+                score=82.5,
+                structured_output={"match_score": 82.5, "requirement_results": []},
+                explanation="Strong match on core stack",
+            )
+
+    monkeypatch.setattr("app.api.v1.cvs.CvRepository", FakeRepository)
+    app.dependency_overrides[get_db_session] = override_database(session)
+    app.dependency_overrides[get_current_user] = override_user(owner)
+
+    try:
+        response = client.get(f"/api/v1/cvs/{cv_public_id}/analysis")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert response.json()["public_id"] == str(analysis_public_id)
+    assert response.json()["score"] == 82.5
+    assert response.json()["explanation"] == "Strong match on core stack"
+
+
+def test_get_cv_analysis_returns_404_when_missing(monkeypatch) -> None:
+    session = SimpleNamespace()
+    owner = SimpleNamespace(id=7)
+
+    class FakeRepository:
+        def __init__(self, _: object) -> None:
+            pass
+
+        async def get_analysis_for_owner(self, *, cv_public_id, owner_id):
+            return None
+
+    monkeypatch.setattr("app.api.v1.cvs.CvRepository", FakeRepository)
+    app.dependency_overrides[get_db_session] = override_database(session)
+    app.dependency_overrides[get_current_user] = override_user(owner)
+
+    try:
+        response = client.get(f"/api/v1/cvs/{uuid4()}/analysis")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "CV_ANALYSIS_NOT_FOUND"
+
+
+def test_delete_cv_removes_record_and_storage_object(monkeypatch) -> None:
+    cv_public_id = uuid4()
+    deleted_keys = []
+    session = SimpleNamespace(commit=AsyncMock())
+    owner = SimpleNamespace(id=7)
+
+    class FakeRepository:
+        def __init__(self, _: object) -> None:
+            self.deleted = []
+
+        async def get_for_owner(self, *, public_id, owner_id):
+            assert public_id == cv_public_id
+            assert owner_id == 7
+            return SimpleNamespace(storage_key="cv/old.pdf")
+
+        async def delete(self, *, cv_file):
+            self.deleted.append(cv_file)
+
+    class FakeStorage:
+        def delete(self, *, key) -> None:
+            deleted_keys.append(key)
+
+    monkeypatch.setattr("app.api.v1.cvs.CvRepository", FakeRepository)
+    monkeypatch.setattr("app.api.v1.cvs.StorageService", FakeStorage)
+    app.dependency_overrides[get_db_session] = override_database(session)
+    app.dependency_overrides[get_current_user] = override_user(owner)
+
+    try:
+        response = client.delete(f"/api/v1/cvs/{cv_public_id}")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 204
+    session.commit.assert_awaited_once()
+    assert deleted_keys == ["cv/old.pdf"]
+
+
+def test_delete_cv_returns_404_when_missing(monkeypatch) -> None:
+    session = SimpleNamespace(commit=AsyncMock())
+    owner = SimpleNamespace(id=7)
+
+    class FakeRepository:
+        def __init__(self, _: object) -> None:
+            pass
+
+        async def get_for_owner(self, *, public_id, owner_id):
+            return None
+
+    monkeypatch.setattr("app.api.v1.cvs.CvRepository", FakeRepository)
+    app.dependency_overrides[get_db_session] = override_database(session)
+    app.dependency_overrides[get_current_user] = override_user(owner)
+
+    try:
+        response = client.delete(f"/api/v1/cvs/{uuid4()}")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "CV_NOT_FOUND"

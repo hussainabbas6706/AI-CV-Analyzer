@@ -147,6 +147,8 @@ class AnalysisResult(Base):
     explanation: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
+    processing_job: Mapped["ProcessingJob"] = relationship()
+
 
 class ResumeChunk(Base):
     __tablename__ = "resume_chunks"

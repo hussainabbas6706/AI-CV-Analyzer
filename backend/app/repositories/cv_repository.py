@@ -5,7 +5,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.core import CvFile, ProcessingJob
+from app.models.core import AnalysisResult, CvFile, ProcessingJob
 
 
 class CvRepository:
@@ -56,10 +56,11 @@ class CvRepository:
         self,
         *,
         cv_file_id: int,
+        job_id: int | None = None,
     ) -> ProcessingJob:
         processing_job = ProcessingJob(
             cv_file_id=cv_file_id,
-            job_id=None,
+            job_id=job_id,
             status="pending",
         )
         self.session.add(processing_job)
@@ -80,6 +81,38 @@ class CvRepository:
                 CvFile.owner_id == owner_id,
             )
             .options(selectinload(ProcessingJob.cv_file))
+        )
+        return result.scalar_one_or_none()
+
+    async def get_analysis_for_owner(
+        self,
+        *,
+        cv_public_id,
+        owner_id: int,
+    ) -> AnalysisResult | None:
+        result = await self.session.execute(
+            select(AnalysisResult)
+            .join(
+                ProcessingJob,
+                AnalysisResult.processing_job_id == ProcessingJob.id,
+            )
+            .join(CvFile, ProcessingJob.cv_file_id == CvFile.id)
+            .where(
+                CvFile.public_id == cv_public_id,
+                CvFile.owner_id == owner_id,
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def get_analysis_for_processing_job(
+        self,
+        *,
+        processing_job_id: int,
+    ) -> AnalysisResult | None:
+        result = await self.session.execute(
+            select(AnalysisResult).where(
+                AnalysisResult.processing_job_id == processing_job_id
+            )
         )
         return result.scalar_one_or_none()
 
@@ -173,6 +206,10 @@ class CvRepository:
         processing_job.heartbeat_at = None
         await self.session.flush()
         return processing_job
+
+    async def delete(self, *, cv_file: CvFile) -> None:
+        await self.session.delete(cv_file)
+        await self.session.flush()
 
     async def mark_pending(
         self,
