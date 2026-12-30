@@ -38,3 +38,11 @@ class CvRepository:
             )
         )
         return result.scalar_one_or_none()
+
+    async def list_for_owner(self, *, owner_id: int) -> list[CvFile]:
+        result = await self.session.execute(
+            select(CvFile)
+            .where(CvFile.owner_id == owner_id)
+            .order_by(CvFile.created_at.desc())
+        )
+        return list(result.scalars().all())

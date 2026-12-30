@@ -24,4 +24,5 @@ def get_storage_client() -> BaseClient:
         endpoint_url=settings.b2_endpoint,
         aws_access_key_id=settings.b2_access_key,
         aws_secret_access_key=settings.b2_secret_key,
+        region_name="ca-east-006",
     )

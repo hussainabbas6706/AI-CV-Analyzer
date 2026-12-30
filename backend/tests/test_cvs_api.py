@@ -141,3 +141,40 @@ def test_download_cv_generates_signed_url_for_owner(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert response.json()["download_url"] == "https://storage.example/signed"
+
+
+def test_list_cvs_returns_only_owner_records(monkeypatch) -> None:
+    public_id = uuid4()
+    session = SimpleNamespace()
+    owner = SimpleNamespace(id=7)
+
+    class FakeRepository:
+        def __init__(self, _: object) -> None:
+            pass
+
+        async def list_for_owner(self, *, owner_id):
+            assert owner_id == 7
+            return [
+                CvFile(
+                    public_id=public_id,
+                    owner_id=owner_id,
+                    storage_key="cv/resume.pdf",
+                    original_filename="resume.pdf",
+                    mime_type="application/pdf",
+                    size_bytes=100,
+                    source="manual",
+                    created_at=datetime.now(UTC),
+                )
+            ]
+
+    monkeypatch.setattr("app.api.v1.cvs.CvRepository", FakeRepository)
+    app.dependency_overrides[get_db_session] = override_database(session)
+    app.dependency_overrides[get_current_user] = override_user(owner)
+
+    try:
+        response = client.get("/api/v1/cvs")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert response.json()[0]["public_id"] == str(public_id)

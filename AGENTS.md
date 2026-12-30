@@ -189,14 +189,14 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 
 ### M5: CV Upload and Cloud Storage (Phase 1 Req 2; Phase 2 Req 4)
 
-- [ ] Recruiters can upload multiple CVs at once (approximately 10-15 initially)
-- [ ] Support **PDF and DOCX**; reject other types and oversized files with clear errors
-- [ ] Every manually uploaded CV is stored in cloud storage (Backblaze B2, S3-compatible via `boto3`)
-- [ ] Only file references, URLs, and metadata are stored in PostgreSQL
-- [ ] Recruiters can access or download the original file through the application (e.g. signed URLs)
-- [ ] Graceful handling of storage failures
-- [ ] Explanation: cloud object storage, signed URLs, why files do not belong in the database
-- [ ] Teach-Back checkpoint
+- [x] Recruiters can upload multiple CVs at once (approximately 10-15 initially)
+- [x] Support **PDF and DOCX**; reject other types and oversized files with clear errors
+- [x] Every manually uploaded CV is stored in cloud storage (Backblaze B2, S3-compatible via `boto3`)
+- [x] Only file references, URLs, and metadata are stored in PostgreSQL
+- [x] Recruiters can access or download the original file through the application (e.g. signed URLs)
+- [x] Graceful handling of storage failures
+- [x] Explanation: cloud object storage, signed URLs, why files do not belong in the database
+- [x] Teach-Back checkpoint
 
 ### M6: RabbitMQ Asynchronous Processing (Phase 1 Background Processing)
 

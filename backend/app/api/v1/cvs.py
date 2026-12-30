@@ -16,6 +16,17 @@ from app.services.storage_service import StorageService
 router = APIRouter(prefix="/cvs", tags=["cvs"])
 
 
+@router.get("", response_model=list[CvFileResponse])
+async def list_cvs(
+    session: AsyncSession = Depends(get_db_session),
+    user: User = Depends(get_current_user),
+) -> list[CvFileResponse]:
+    return [
+        CvFileResponse.model_validate(cv_file)
+        for cv_file in await CvRepository(session).list_for_owner(owner_id=user.id)
+    ]
+
+
 @router.post("/upload", response_model=list[CvFileResponse])
 async def upload_cvs(
     files: list[UploadFile] = File(...),

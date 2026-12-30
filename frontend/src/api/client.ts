@@ -38,6 +38,15 @@ export type LoginResult = {
   token_type: string;
 };
 
+export type CvFile = {
+  public_id: string;
+  original_filename: string;
+  mime_type: string;
+  size_bytes: number;
+  source: string;
+  created_at: string;
+};
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -60,6 +69,29 @@ async function request<T>(
   }
 
   if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+async function uploadRequest<T>(
+  path: string,
+  formData: FormData,
+  token: string,
+): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+  });
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const body = await response.json();
+      message = body.detail ?? message;
+    } catch {
+      message = response.statusText || message;
+    }
+    throw new Error(message);
+  }
   return response.json() as Promise<T>;
 }
 
@@ -110,5 +142,20 @@ export const api = {
   },
   deleteJob(token: string, publicId: string) {
     return request<void>(`/api/v1/jobs/${publicId}`, { method: "DELETE" }, token);
+  },
+  uploadCvs(token: string, files: File[]) {
+    const formData = new FormData();
+    files.forEach((file) => formData.append("files", file));
+    return uploadRequest<CvFile[]>("/api/v1/cvs/upload", formData, token);
+  },
+  listCvs(token: string) {
+    return request<CvFile[]>("/api/v1/cvs", {}, token);
+  },
+  getCvDownloadUrl(token: string, publicId: string) {
+    return request<{ download_url: string }>(
+      `/api/v1/cvs/${publicId}/download`,
+      {},
+      token,
+    );
   },
 };
