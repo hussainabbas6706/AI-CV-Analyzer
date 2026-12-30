@@ -368,3 +368,10 @@ A milestone is done only when:
 - Storage: Backblaze B2 via boto3 (replaces AWS S3)
 - Constraint: everything free, no card
 - Batch 1 (Docker infrastructure and runnable shell): approved in scope, but executed sub-step by sub-step with explain-then-"go" (Section 1A)
+
+## 15. Commit Message Instruction
+
+- Whenever the Owner asks for a commit message, provide a detailed commit message.
+- Include a concise subject line, a blank line, and a body explaining what changed and why.
+- Mention verification performed and any important caveat or remaining limitation.
+- Do not provide only a one-line subject unless the Owner explicitly asks for a subject-only message.
