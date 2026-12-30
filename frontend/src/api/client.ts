@@ -45,6 +45,10 @@ export type CvFile = {
   size_bytes: number;
   source: string;
   created_at: string;
+  processing_status: "pending" | "processing" | "processed" | "failed" | null;
+  processing_error: string | null;
+  processing_started_at: string | null;
+  heartbeat_at: string | null;
 };
 
 async function request<T>(
@@ -155,6 +159,13 @@ export const api = {
     return request<{ download_url: string }>(
       `/api/v1/cvs/${publicId}/download`,
       {},
+      token,
+    );
+  },
+  retryCv(token: string, publicId: string) {
+    return request<CvFile>(
+      `/api/v1/cvs/${publicId}/retry`,
+      { method: "POST" },
       token,
     );
   },

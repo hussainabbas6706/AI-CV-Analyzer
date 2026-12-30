@@ -11,6 +11,10 @@ class CvFileResponse(BaseModel):
     size_bytes: int
     source: str
     created_at: datetime
+    processing_status: str | None = None
+    processing_error: str | None = None
+    processing_started_at: datetime | None = None
+    heartbeat_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 

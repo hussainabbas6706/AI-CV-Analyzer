@@ -33,6 +33,13 @@ class StorageService:
             ExpiresIn=expires_seconds,
         )
 
+    def download_bytes(self, *, key: str) -> bytes:
+        response = self.client.get_object(
+            Bucket=self.settings.b2_bucket,
+            Key=key,
+        )
+        return response["Body"].read()
+
     def delete(self, *, key: str) -> None:
         self.client.delete_object(Bucket=self.settings.b2_bucket, Key=key)
 

@@ -18,6 +18,12 @@ class Settings:
     rabbitmq_url: str
     redis_url: str
     processing_queue: str
+    processing_retry_queue: str
+    processing_dead_letter_queue: str
+    processing_retry_attempts: int
+    processing_retry_delay_seconds: int
+    processing_stale_timeout_seconds: int
+    processing_recovery_interval_seconds: int
     jwt_secret: str
     jwt_expire_minutes: int
     auth_rate_limit: int
@@ -38,6 +44,21 @@ def get_settings() -> Settings:
         rabbitmq_url=_required("RABBITMQ_URL"),
         redis_url=_required("REDIS_URL"),
         processing_queue=os.getenv("PROCESSING_QUEUE", "cv.processing"),
+        processing_retry_queue=os.getenv("PROCESSING_RETRY_QUEUE", "cv.processing.retry"),
+        processing_dead_letter_queue=os.getenv(
+            "PROCESSING_DEAD_LETTER_QUEUE",
+            "cv.processing.dlq",
+        ),
+        processing_retry_attempts=int(os.getenv("PROCESSING_RETRY_ATTEMPTS", "3")),
+        processing_retry_delay_seconds=int(
+            os.getenv("PROCESSING_RETRY_DELAY_SECONDS", "5")
+        ),
+        processing_stale_timeout_seconds=int(
+            os.getenv("PROCESSING_STALE_TIMEOUT_SECONDS", "300")
+        ),
+        processing_recovery_interval_seconds=int(
+            os.getenv("PROCESSING_RECOVERY_INTERVAL_SECONDS", "30")
+        ),
         jwt_secret=_required("JWT_SECRET"),
         jwt_expire_minutes=int(os.getenv("JWT_EXPIRE_MINUTES", "60")),
         auth_rate_limit=int(os.getenv("AUTH_RATE_LIMIT", "5")),

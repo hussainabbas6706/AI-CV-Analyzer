@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, BigInteger, CheckConstraint, DateTime, ForeignKey, Numeric, String, Text, text
+from sqlalchemy import JSON, BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, Text, text
 from sqlalchemy import Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -100,6 +100,10 @@ class CvFile(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
     resume: Mapped["Resume"] = relationship(back_populates="cv_files")
+    processing_jobs: Mapped[list["ProcessingJob"]] = relationship(
+        back_populates="cv_file",
+        cascade="all, delete-orphan",
+    )
 
 
 class ProcessingJob(Base):
@@ -108,15 +112,25 @@ class ProcessingJob(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     public_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), unique=True, default=uuid.uuid4)
     cv_file_id: Mapped[int] = mapped_column(ForeignKey("cv_files.id", ondelete="CASCADE"))
-    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
     status: Mapped[str] = mapped_column(String(30), default="pending")
     attempt_count: Mapped[int] = mapped_column(default=0)
     error_message: Mapped[str | None] = mapped_column(Text)
+    processing_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"), onupdate=text("now()"))
 
+    cv_file: Mapped["CvFile"] = relationship(back_populates="processing_jobs")
+
     __table_args__ = (
         CheckConstraint("status IN ('pending', 'processing', 'processed', 'failed')", name="valid_status"),
+        Index(
+            "uq_processing_jobs_cv_only",
+            "cv_file_id",
+            unique=True,
+            postgresql_where=text("job_id IS NULL"),
+        ),
     )
 
 

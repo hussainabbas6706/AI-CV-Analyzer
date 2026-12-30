@@ -18,6 +18,19 @@ export function CvManager({ token }: CvManagerProps) {
       .catch((err) => setError(err instanceof Error ? err.message : "Unable to load CVs"));
   }, [token]);
 
+  useEffect(() => {
+    const active = uploaded.some(
+      (cv) => cv.processing_status === "pending" || cv.processing_status === "processing",
+    );
+    if (!active) return;
+    const timer = window.setInterval(() => {
+      void api.listCvs(token)
+        .then(setUploaded)
+        .catch((err) => setError(err instanceof Error ? err.message : "Unable to refresh CVs"));
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [uploaded, token]);
+
   function selectFiles(event: ChangeEvent<HTMLInputElement>) {
     setFiles(Array.from(event.target.files ?? []));
   }
@@ -44,6 +57,18 @@ export function CvManager({ token }: CvManagerProps) {
       window.open(result.download_url, "_blank", "noopener,noreferrer");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to download CV");
+    }
+  }
+
+  async function retry(publicId: string) {
+    setError("");
+    try {
+      const refreshed = await api.retryCv(token, publicId);
+      setUploaded((current) =>
+        current.map((cv) => (cv.public_id === publicId ? refreshed : cv)),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to retry CV");
     }
   }
 
@@ -87,6 +112,18 @@ export function CvManager({ token }: CvManagerProps) {
               >
                 Download
               </button>
+              <span className="rounded-full border border-slate-600 px-2 py-1 text-xs">
+                {cv.processing_status ?? "pending"}
+              </span>
+              {cv.processing_status === "failed" && (
+                <button
+                  type="button"
+                  onClick={() => void retry(cv.public_id)}
+                  className="rounded-md border border-amber-700 px-3 py-2 text-sm text-amber-200"
+                >
+                  Try Again
+                </button>
+              )}
             </li>
           ))}
         </ul>

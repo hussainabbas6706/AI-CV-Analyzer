@@ -5,8 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies.auth import get_current_user
 from app.api.dependencies.database import get_db_session
+from app.config import get_settings
 from app.core.errors import AppError
 from app.core.file_validation import FileValidationError, validate_cv_file
+from app.core.rabbitmq import publish_json
 from app.models.core import User
 from app.repositories.cv_repository import CvRepository
 from app.schemas.cv import CvFileResponse, SignedDownloadResponse
@@ -16,13 +18,33 @@ from app.services.storage_service import StorageService
 router = APIRouter(prefix="/cvs", tags=["cvs"])
 
 
+def cv_response(cv_file, processing_job=None) -> CvFileResponse:
+    processing_job = processing_job or (
+        max(cv_file.processing_jobs, key=lambda item: item.id)
+        if getattr(cv_file, "processing_jobs", None)
+        else None
+    )
+    return CvFileResponse(
+        public_id=cv_file.public_id,
+        original_filename=cv_file.original_filename,
+        mime_type=cv_file.mime_type,
+        size_bytes=cv_file.size_bytes,
+        source=cv_file.source,
+        created_at=cv_file.created_at,
+        processing_status=processing_job.status if processing_job else None,
+        processing_error=processing_job.error_message if processing_job else None,
+        processing_started_at=processing_job.processing_started_at if processing_job else None,
+        heartbeat_at=processing_job.heartbeat_at if processing_job else None,
+    )
+
+
 @router.get("", response_model=list[CvFileResponse])
 async def list_cvs(
     session: AsyncSession = Depends(get_db_session),
     user: User = Depends(get_current_user),
 ) -> list[CvFileResponse]:
     return [
-        CvFileResponse.model_validate(cv_file)
+        cv_response(cv_file)
         for cv_file in await CvRepository(session).list_for_owner(owner_id=user.id)
     ]
 
@@ -43,6 +65,7 @@ async def upload_cvs(
 
     repository = CvRepository(session)
     uploaded: list[CvFileResponse] = []
+    queue_payloads: list[dict[str, object]] = []
 
     for file in files:
         content = await file.read()
@@ -74,9 +97,30 @@ async def upload_cvs(
             size_bytes=len(content),
             source="manual",
         )
-        uploaded.append(CvFileResponse.model_validate(cv_file))
+        processing_job = await repository.create_processing_job(cv_file_id=cv_file.id)
+        uploaded.append(cv_response(cv_file, processing_job))
+        queue_payloads.append(
+            {
+                "cv_public_id": str(cv_file.public_id),
+                "owner_id": user.id,
+                "storage_key": cv_file.storage_key,
+                "source": cv_file.source,
+            }
+        )
 
     await session.commit()
+
+    try:
+        settings_queue = get_settings().processing_queue
+        for payload in queue_payloads:
+            await publish_json(queue_name=settings_queue, payload=payload)
+    except Exception as exc:
+        raise AppError(
+            code="CV_QUEUE_PUBLISH_FAILED",
+            detail="CV files were stored, but processing could not be queued",
+            status_code=503,
+        ) from exc
+
     return uploaded
 
 
@@ -99,3 +143,46 @@ async def download_cv(
         raise AppError(code="STORAGE_DOWNLOAD_FAILED", detail="Failed to create download URL", status_code=503) from exc
 
     return SignedDownloadResponse(download_url=url)
+
+
+@router.post("/{public_id}/retry", response_model=CvFileResponse)
+async def retry_cv(
+    public_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+    user: User = Depends(get_current_user),
+) -> CvFileResponse:
+    repository = CvRepository(session)
+    cv_file = await repository.get_for_owner(public_id=public_id, owner_id=user.id)
+    if cv_file is None:
+        raise AppError(code="CV_NOT_FOUND", detail="CV file not found", status_code=404)
+
+    processing_job = await repository.retry_processing_job(
+        cv_public_id=public_id,
+        owner_id=user.id,
+    )
+    if processing_job is None:
+        raise AppError(
+            code="CV_NOT_RETRYABLE",
+            detail="Only failed CV processing jobs can be retried",
+            status_code=409,
+        )
+
+    await session.commit()
+    try:
+        await publish_json(
+            queue_name=get_settings().processing_queue,
+            payload={
+                "cv_public_id": str(cv_file.public_id),
+                "owner_id": user.id,
+                "storage_key": cv_file.storage_key,
+                "source": cv_file.source,
+            },
+        )
+    except Exception as exc:
+        raise AppError(
+            code="CV_QUEUE_PUBLISH_FAILED",
+            detail="CV was reset, but processing could not be queued",
+            status_code=503,
+        ) from exc
+
+    return cv_response(cv_file, processing_job)

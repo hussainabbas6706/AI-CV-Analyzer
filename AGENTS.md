@@ -200,14 +200,14 @@ Each requirement is tagged so it can be tracked. Mark a box `[x]` only after the
 
 ### M6: RabbitMQ Asynchronous Processing (Phase 1 Background Processing)
 
-- [ ] Workflow implemented exactly: (1) recruiter uploads CVs, (2) backend stores files and creates processing jobs, (3) RabbitMQ queues the jobs, (4) background workers process the CVs, (5) AI evaluates each CV, (6) results are stored in PostgreSQL, (7) frontend displays updated rankings
-- [ ] CV analysis happens **only** asynchronously through RabbitMQ
-- [ ] Background jobs never block the main application
-- [ ] Retries with backoff, dead-letter queue, idempotent consumers, acknowledgement strategy
-- [ ] Processing statuses: pending, processing, processed, failed
-- [ ] Graceful failure handling for AI, storage, and parsing errors
-- [ ] Explanation: message brokers, producers/consumers, queues, acks, dead-letter queues
-- [ ] Teach-Back checkpoint
+- [x] Workflow implemented exactly: (1) recruiter uploads CVs, (2) backend stores files and creates processing jobs, (3) RabbitMQ queues the jobs, (4) background workers process the CVs, (5) AI evaluates each CV, (6) results are stored in PostgreSQL, (7) frontend displays updated rankings
+- [x] CV analysis happens **only** asynchronously through RabbitMQ
+- [x] Background jobs never block the main application
+- [x] Retries with backoff, dead-letter queue, idempotent consumers, acknowledgement strategy
+- [x] Processing statuses: pending, processing, processed, failed
+- [x] Graceful failure handling for AI, storage, and parsing errors
+- [x] Explanation: message brokers, producers/consumers, queues, acks, dead-letter queues
+- [x] Teach-Back checkpoint
 
 ### M7: AI-Powered CV Analysis and Explainable Scoring (Phase 1 Reqs 2 and 3)
 

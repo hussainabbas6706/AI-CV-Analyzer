@@ -56,6 +56,7 @@ def test_upload_cv_stores_object_and_returns_metadata(monkeypatch) -> None:
     session = SimpleNamespace(commit=AsyncMock())
     user = SimpleNamespace(id=7)
     uploaded = []
+    publish = AsyncMock()
 
     class FakeStorage:
         def __init__(self) -> None:
@@ -75,6 +76,7 @@ def test_upload_cv_stores_object_and_returns_metadata(monkeypatch) -> None:
 
         async def create(self, **values) -> CvFile:
             cv_file = CvFile(
+                id=101,
                 public_id=public_id,
                 owner_id=values["owner_id"],
                 storage_key=values["storage_key"],
@@ -86,8 +88,22 @@ def test_upload_cv_stores_object_and_returns_metadata(monkeypatch) -> None:
             )
             return cv_file
 
+        async def create_processing_job(self, *, cv_file_id):
+            assert cv_file_id == 101
+            return SimpleNamespace(
+                status="pending",
+                error_message=None,
+                processing_started_at=None,
+                heartbeat_at=None,
+            )
+
     monkeypatch.setattr("app.api.v1.cvs.StorageService", FakeStorage)
     monkeypatch.setattr("app.api.v1.cvs.CvRepository", FakeRepository)
+    monkeypatch.setattr(
+        "app.api.v1.cvs.get_settings",
+        lambda: SimpleNamespace(processing_queue="cv.processing"),
+    )
+    monkeypatch.setattr("app.api.v1.cvs.publish_json", publish)
     app.dependency_overrides[get_db_session] = override_database(session)
     app.dependency_overrides[get_current_user] = override_user(user)
 
@@ -105,6 +121,10 @@ def test_upload_cv_stores_object_and_returns_metadata(monkeypatch) -> None:
     assert uploaded[0][1] == b"%PDF-1.4 test"
     assert uploaded[0][2] == "application/pdf"
     session.commit.assert_awaited_once()
+    publish.assert_awaited_once()
+    assert publish.await_args.kwargs["queue_name"] == "cv.processing"
+    assert publish.await_args.kwargs["payload"]["cv_public_id"] == str(public_id)
+    assert publish.await_args.kwargs["payload"]["owner_id"] == 7
 
 
 def test_download_cv_generates_signed_url_for_owner(monkeypatch) -> None:
@@ -178,3 +198,4 @@ def test_list_cvs_returns_only_owner_records(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert response.json()[0]["public_id"] == str(public_id)
+    assert response.json()[0]["processing_status"] is None
