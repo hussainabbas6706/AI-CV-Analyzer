@@ -1,19 +1,17 @@
 # HANDOFF
-Updated: 2026-12-31 15:49 PKT   Agent: Antigravity
-Current batch / milestone: M8 (Redis Integration) — implemented and verified; awaiting Owner Teach-Back & checkbox confirmation.
+Updated: 2026-12-31 16:25 PKT   Agent: Antigravity
+Current batch / milestone: M9 (Candidate Ranking & Explainability UI) — built and verified; awaiting Owner confirmation & Teach-Back.
 Done so far (verified):
-- M0-M7 committed through `1f26a3c feat: implement Groq CV analysis, CV delete, and UI polish`.
-- M8: `backend/app/core/cache.py` (cache-aside helpers, SHA-256 keys, `SET NX EX 60` lock + Lua release, 2s timeouts, fail-open).
-- M8: upload rate limiting (`10/min/user`, fail-open) wired to `POST /api/v1/cvs/upload`; outbound Groq rate limit (`20/min/global`, fail-open) in worker.
-- M8: `worker/main.py` caches parsed CV text (24h), active job criteria (1h), and Groq analysis (7d); `job_service.py` deletes old criteria key on update/delete.
-- Tests: `backend\.venv\Scripts\python.exe -m pytest backend\tests -q` -> 47 passed, 1 warning.
-- Docker: `api` and `worker` rebuilt and running; live Redis smoke test passed.
+- M0-M7 committed (`1f26a3c`); M8 Redis caching, locks, and rate limiting implemented & verified (awaiting commit/checkbox confirm).
+- M9 backend: `GET /api/v1/jobs/{public_id}/rankings` (`RankedCandidateResponse`, `CvRepository.list_rankings_for_job`).
+- M9 frontend: `RankingsDashboard.tsx` (job filter, Score/Name/Date sort, expandable per-requirement breakdown with evidence & reasoning, extracted skills, score breakdown, Download CV, AI-assisted label, loading/empty/error states) + `Jobs & CVs` / `Candidate Rankings` tab switcher in `App.tsx`.
+- Tests: `backend\.venv\Scripts\python.exe -m pytest backend\tests -q` -> 49 passed, 1 warning.
 In progress, and the exact next step:
-- Owner answers M8 Teach-Back (5 questions) and confirms M8 checkboxes; then plan Batch B (M9: candidate ranking & explainability UI).
+- Rebuild `api` + `frontend` completing; Owner checks http://localhost:5173 -> Candidate Rankings tab, confirms M8/M9 checkboxes; then plan Batch C (M10 Gmail OAuth + M11 5-min APScheduler).
 Decisions made since the last handoff:
-- Logged M8 TTLs, key format, lock, and fail-open strategy in `docs/DECISIONS.md`.
+- Rankings endpoint lives under `/api/v1/jobs/{public_id}/rankings` sorted by `score DESC`; frontend sorts Score/Name/Date client-side.
 Known issues / gotchas (failing tests, flaky bits, env quirks):
 - Use fake CVs on Groq free tier. Chrome remote debugging not enabled for browser subagent.
 How to run and verify (commands):
 - `backend\.venv\Scripts\python.exe -m pytest backend\tests -q`
-- `docker compose up -d` (all 8 services healthy; UI at http://localhost:5173, API at http://localhost:8000/docs, RedisInsight at http://localhost:5540)
+- `docker compose up -d` (UI: http://localhost:5173, API docs: http://localhost:8000/docs, RedisInsight: http://localhost:5540)

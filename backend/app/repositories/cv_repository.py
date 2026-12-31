@@ -5,7 +5,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.core import AnalysisResult, CvFile, ProcessingJob
+from app.models.core import AnalysisResult, CvFile, ProcessingJob, Resume
 
 
 class CvRepository:
@@ -115,6 +115,28 @@ class CvRepository:
             )
         )
         return result.scalar_one_or_none()
+
+    async def list_rankings_for_job(
+        self,
+        *,
+        job_id: int,
+        owner_id: int,
+    ) -> list[tuple[AnalysisResult, CvFile, Resume]]:
+        result = await self.session.execute(
+            select(AnalysisResult, CvFile, Resume)
+            .join(ProcessingJob, AnalysisResult.processing_job_id == ProcessingJob.id)
+            .join(CvFile, ProcessingJob.cv_file_id == CvFile.id)
+            .join(Resume, AnalysisResult.resume_id == Resume.id)
+            .where(
+                AnalysisResult.job_id == job_id,
+                CvFile.owner_id == owner_id,
+            )
+            .order_by(
+                AnalysisResult.score.desc().nulls_last(),
+                AnalysisResult.created_at.desc(),
+            )
+        )
+        return list(result.all())
 
     async def mark_processing(self, *, processing_job: ProcessingJob) -> None:
         processing_job.status = "processing"

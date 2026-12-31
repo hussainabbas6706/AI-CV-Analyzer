@@ -58,6 +58,31 @@ export type CvAnalysis = {
   explanation: string | null;
 };
 
+export type RequirementResult = {
+  requirement_text: string;
+  importance: string;
+  status: "matched" | "partial" | "missing";
+  evidence: string;
+  reasoning: string;
+  score: number;
+};
+
+export type RankedCandidate = {
+  analysis_public_id: string;
+  cv_public_id: string;
+  original_filename: string;
+  source: string;
+  candidate_name: string | null;
+  candidate_email: string | null;
+  candidate_phone: string | null;
+  extracted_data: Record<string, unknown>;
+  score: number;
+  explanation: string | null;
+  requirement_results: RequirementResult[];
+  score_breakdown: Record<string, unknown>;
+  analyzed_at: string;
+};
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -186,5 +211,8 @@ export const api = {
   },
   deleteCv(token: string, publicId: string) {
     return request<void>(`/api/v1/cvs/${publicId}`, { method: "DELETE" }, token);
+  },
+  listRankings(token: string, jobId: string) {
+    return request<RankedCandidate[]>(`/api/v1/jobs/${jobId}/rankings`, {}, token);
   },
 };
