@@ -26,3 +26,12 @@
 - Cache-miss lock: `lock:cv:analysis:{sha256}:{job_public_id}:{criteria_version}` (`SET NX EX 60`) with Lua compare-and-delete release.
 - Rate limiting: atomic `INCR` + `EXPIRE` Lua fixed-window counters for auth (fail-closed `503`), uploads (`10/min/user`, fail-open), and outbound Groq calls (`20/min/global`, fail-open).
 - Resilience: `2s` Redis socket timeouts; Redis errors log warnings and degrade gracefully to cache miss so processing continues.
+
+## M10 & M11 Gmail OAuth 2.0 and Scheduler
+
+- OAuth scopes: least-privilege `openid`, `userinfo.email`, `gmail.readonly`.
+- CSRF protection: random `state` token stored in Redis with 10-minute TTL and deleted on callback.
+- Token storage: access and refresh tokens encrypted at rest with Fernet (`OAUTH_ENCRYPTION_KEY`) in `gmail_accounts`.
+- Scheduler: separate `scheduler` container running APScheduler every `GMAIL_POLL_INTERVAL_MINUTES` (default `5`), guarded by a Redis lock (`lock:gmail:sync`) and `max_instances=1`.
+- Deduplication: unique `gmail_message_id` and `(gmail_email_id, gmail_attachment_id)` constraints plus pre-check before downloading attachments.
+- Pipeline reuse: emailed PDF/DOCX attachments flow through `validate_cv_file` -> Backblaze B2 -> `cv_files` + `processing_jobs` -> RabbitMQ -> existing worker/Redis/Groq/Rankings pipeline.

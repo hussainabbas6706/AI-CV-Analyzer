@@ -1,10 +1,14 @@
 aio-pika<10.0,>=9.0
 alembic<2.0,>=1.0
+apscheduler<4.0,>=3.10
 asyncpg<1.0,>=0.29
 bcrypt<5.0,>=4.0
 boto3<2.0,>=1.35
+cryptography<47.0,>=42.0
 email-validator<3.0,>=2.0
 fastapi<1.0,>=0.115
+google-api-python-client<3.0,>=2.140
+google-auth-oauthlib<2.0,>=1.2
 groq<1,>=0.31
 pydantic<3.0,>=2.0
 pyjwt<3.0,>=2.9

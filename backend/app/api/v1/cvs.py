@@ -15,7 +15,7 @@ from app.models.core import User
 from app.repositories.cv_repository import CvRepository
 from app.repositories.job_repository import JobRepository
 from app.schemas.analysis import AnalysisResponse
-from app.schemas.cv import CvFileResponse, SignedDownloadResponse
+from app.schemas.cv import CvFileResponse, DashboardCvItemResponse, SignedDownloadResponse
 from app.services.storage_service import StorageService
 
 logger = logging.getLogger(__name__)
@@ -53,6 +53,35 @@ async def list_cvs(
         cv_response(cv_file)
         for cv_file in await CvRepository(session).list_for_owner(owner_id=user.id)
     ]
+
+
+@router.get("/dashboard", response_model=list[DashboardCvItemResponse])
+async def list_cv_dashboard(
+    session: AsyncSession = Depends(get_db_session),
+    user: User = Depends(get_current_user),
+) -> list[DashboardCvItemResponse]:
+    rows = await CvRepository(session).list_dashboard_items_for_owner(owner_id=user.id)
+    items: list[DashboardCvItemResponse] = []
+    for cv_file, processing_job, analysis, resume, gmail_email in rows:
+        items.append(
+            DashboardCvItemResponse(
+                cv_public_id=cv_file.public_id,
+                original_filename=cv_file.original_filename,
+                mime_type=cv_file.mime_type,
+                size_bytes=cv_file.size_bytes,
+                source=cv_file.source,
+                created_at=cv_file.created_at,
+                processing_status=processing_job.status if processing_job is not None else None,
+                processing_error=processing_job.error_message if processing_job is not None else None,
+                candidate_name=resume.name if resume is not None else None,
+                match_score=float(analysis.score) if analysis is not None and analysis.score is not None else None,
+                sender_email=gmail_email.sender if gmail_email is not None else None,
+                email_subject=gmail_email.subject if gmail_email is not None else None,
+                email_received_at=gmail_email.received_at if gmail_email is not None else None,
+                gmail_message_id=gmail_email.gmail_message_id if gmail_email is not None else None,
+            )
+        )
+    return items
 
 
 @router.post("/upload", response_model=list[CvFileResponse])

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.core import AnalysisResult, CvFile, ProcessingJob, Resume
+from app.models.gmail import GmailAttachment, GmailEmail
 
 
 class CvRepository:
@@ -135,6 +136,23 @@ class CvRepository:
                 AnalysisResult.score.desc().nulls_last(),
                 AnalysisResult.created_at.desc(),
             )
+        )
+        return list(result.all())
+
+    async def list_dashboard_items_for_owner(
+        self,
+        *,
+        owner_id: int,
+    ) -> list[tuple[CvFile, ProcessingJob | None, AnalysisResult | None, Resume | None, GmailEmail | None]]:
+        result = await self.session.execute(
+            select(CvFile, ProcessingJob, AnalysisResult, Resume, GmailEmail)
+            .outerjoin(ProcessingJob, ProcessingJob.cv_file_id == CvFile.id)
+            .outerjoin(AnalysisResult, AnalysisResult.processing_job_id == ProcessingJob.id)
+            .outerjoin(Resume, CvFile.resume_id == Resume.id)
+            .outerjoin(GmailAttachment, GmailAttachment.cv_file_id == CvFile.id)
+            .outerjoin(GmailEmail, GmailAttachment.gmail_email_id == GmailEmail.id)
+            .where(CvFile.owner_id == owner_id)
+            .order_by(CvFile.created_at.desc())
         )
         return list(result.all())
 

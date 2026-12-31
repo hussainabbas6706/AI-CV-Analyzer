@@ -83,6 +83,39 @@ export type RankedCandidate = {
   analyzed_at: string;
 };
 
+export type DashboardCvItem = {
+  cv_public_id: string;
+  original_filename: string;
+  mime_type: string;
+  size_bytes: number;
+  source: string;
+  created_at: string;
+  processing_status: "pending" | "processing" | "processed" | "failed" | null;
+  processing_error: string | null;
+  candidate_name: string | null;
+  match_score: number | null;
+  sender_email: string | null;
+  email_subject: string | null;
+  email_received_at: string | null;
+  gmail_message_id: string | null;
+};
+
+export type GmailAccount = {
+  public_id: string;
+  email_address: string;
+  status: string;
+  default_job_id: number | null;
+  default_job_public_id: string | null;
+  created_at: string;
+};
+
+export type GmailSyncResult = {
+  emails_checked: number;
+  queued: number;
+  skipped_duplicates: number;
+  skipped_invalid: number;
+};
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -214,5 +247,34 @@ export const api = {
   },
   listRankings(token: string, jobId: string) {
     return request<RankedCandidate[]>(`/api/v1/jobs/${jobId}/rankings`, {}, token);
+  },
+  listDashboardCvs(token: string) {
+    return request<DashboardCvItem[]>("/api/v1/cvs/dashboard", {}, token);
+  },
+  connectGmail(token: string) {
+    return request<{ authorization_url: string }>("/api/v1/gmail/connect", {}, token);
+  },
+  listGmailAccounts(token: string) {
+    return request<GmailAccount[]>("/api/v1/gmail/accounts", {}, token);
+  },
+  setGmailDefaultJob(token: string, accountPublicId: string, jobPublicId: string) {
+    return request<GmailAccount>(
+      `/api/v1/gmail/accounts/${accountPublicId}/default-job`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ job_public_id: jobPublicId }),
+      },
+      token,
+    );
+  },
+  syncGmail(token: string, accountPublicId: string) {
+    return request<GmailSyncResult>(
+      `/api/v1/gmail/accounts/${accountPublicId}/sync`,
+      { method: "POST" },
+      token,
+    );
+  },
+  disconnectGmail(token: string, accountPublicId: string) {
+    return request<void>(`/api/v1/gmail/accounts/${accountPublicId}`, { method: "DELETE" }, token);
   },
 };

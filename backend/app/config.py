@@ -40,6 +40,11 @@ class Settings:
     b2_access_key: str | None
     b2_secret_key: str | None
     cv_max_size_bytes: int
+    google_client_id: str | None
+    google_client_secret: str | None
+    google_redirect_uri: str | None
+    oauth_encryption_key: str | None
+    gmail_poll_interval_minutes: int
 
 
 def get_settings() -> Settings:
@@ -88,4 +93,12 @@ def get_settings() -> Settings:
         b2_access_key=os.getenv("B2_ACCESS_KEY"),
         b2_secret_key=os.getenv("B2_SECRET_KEY"),
         cv_max_size_bytes=int(os.getenv("CV_MAX_SIZE_MB", "15")) * 1024 * 1024,
+        google_client_id=os.getenv("GOOGLE_CLIENT_ID"),
+        google_client_secret=os.getenv("GOOGLE_CLIENT_SECRET"),
+        google_redirect_uri=os.getenv(
+            "GOOGLE_REDIRECT_URI",
+            "http://localhost:8000/api/v1/gmail/callback",
+        ),
+        oauth_encryption_key=os.getenv("OAUTH_ENCRYPTION_KEY"),
+        gmail_poll_interval_minutes=int(os.getenv("GMAIL_POLL_INTERVAL_MINUTES", "5")),
     )

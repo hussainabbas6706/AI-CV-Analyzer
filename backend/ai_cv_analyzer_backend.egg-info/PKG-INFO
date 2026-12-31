@@ -5,11 +5,15 @@ Summary: API and background-processing services for AI CV Analyzer
 Requires-Python: >=3.12
 Requires-Dist: aio-pika<10.0,>=9.0
 Requires-Dist: alembic<2.0,>=1.0
+Requires-Dist: apscheduler<4.0,>=3.10
 Requires-Dist: asyncpg<1.0,>=0.29
 Requires-Dist: bcrypt<5.0,>=4.0
 Requires-Dist: boto3<2.0,>=1.35
+Requires-Dist: cryptography<47.0,>=42.0
 Requires-Dist: email-validator<3.0,>=2.0
 Requires-Dist: fastapi<1.0,>=0.115
+Requires-Dist: google-api-python-client<3.0,>=2.140
+Requires-Dist: google-auth-oauthlib<2.0,>=1.2
 Requires-Dist: groq<1,>=0.31
 Requires-Dist: pydantic<3.0,>=2.0
 Requires-Dist: pyjwt<3.0,>=2.9
