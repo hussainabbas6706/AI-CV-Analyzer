@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.api.dependencies.auth import get_current_user
 from app.api.dependencies.database import get_db_session
+from app.api.dependencies.rate_limit import enforce_upload_rate_limit
 from app.main import app
 from app.models.core import CvFile
 
@@ -32,6 +33,7 @@ def test_upload_cv_rejects_unsupported_file(monkeypatch) -> None:
     session = SimpleNamespace(commit=AsyncMock())
     app.dependency_overrides[get_db_session] = override_database(session)
     app.dependency_overrides[get_current_user] = override_user(SimpleNamespace(id=7))
+    app.dependency_overrides[enforce_upload_rate_limit] = lambda: None
 
     class FakeStorage:
         def __init__(self) -> None:
@@ -120,6 +122,7 @@ def test_upload_cv_stores_object_and_returns_metadata(monkeypatch) -> None:
     monkeypatch.setattr("app.api.v1.cvs.publish_json", publish)
     app.dependency_overrides[get_db_session] = override_database(session)
     app.dependency_overrides[get_current_user] = override_user(user)
+    app.dependency_overrides[enforce_upload_rate_limit] = lambda: None
 
     try:
         response = client.post(

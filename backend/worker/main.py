@@ -10,18 +10,118 @@ import aio_pika
 from aio_pika.abc import AbstractIncomingMessage
 
 from app.config import get_settings
+from app.core.cache import (
+    CV_ANALYSIS_TTL_SECONDS,
+    CV_TEXT_TTL_SECONDS,
+    JOB_CRITERIA_TTL_SECONDS,
+    acquire_lock,
+    analysis_lock_key,
+    create_redis_client,
+    cv_analysis_key,
+    cv_text_key,
+    get_json,
+    get_text,
+    job_criteria_key,
+    release_lock,
+    set_json,
+    set_text,
+    sha256_bytes,
+)
 from app.core.cv_parser import parse_cv_bytes
+from app.core.errors import AppError
 from app.core.groq import analyze_cv
 from app.core.rabbitmq import declare_processing_queues
+from app.core.rate_limit import RateLimitUnavailableError, consume_fixed_window
 from app.db.session import get_session_factory
 from app.models.core import AnalysisResult, Resume
 from app.repositories.cv_repository import CvRepository
 from app.repositories.job_repository import JobRepository
+from app.schemas.analysis import CandidateAnalysis
 from app.services.storage_service import StorageService
 
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+async def get_or_parse_cv_text(*, content: bytes, mime_type: str) -> str:
+    file_hash = sha256_bytes(content)
+    key = cv_text_key(file_hash)
+    cached = await get_text(key)
+    if cached is not None:
+        logger.info("Cache HIT for parsed CV text key=%s", key)
+        return cached
+    logger.info("Cache MISS for parsed CV text key=%s", key)
+    text = parse_cv_bytes(content=content, mime_type=mime_type)
+    await set_text(key, text, ttl_seconds=CV_TEXT_TTL_SECONDS)
+    return text
+
+
+async def check_groq_rate_limit() -> None:
+    settings = get_settings()
+    redis = create_redis_client()
+    try:
+        await consume_fixed_window(
+            redis,
+            key="rate_limit:groq:global",
+            limit=settings.groq_rate_limit,
+            window_seconds=settings.groq_rate_window_seconds,
+        )
+    except RateLimitUnavailableError:
+        logger.warning("Redis unavailable for Groq rate limit; failing open")
+    except AppError as exc:
+        raise RuntimeError("Groq outbound rate limit exceeded; retry shortly") from exc
+    finally:
+        try:
+            await redis.aclose()
+        except Exception:
+            pass
+
+
+async def get_or_analyze_cv(
+    *,
+    file_hash: str,
+    job_public_id: str,
+    criteria_version: int,
+    cv_text: str,
+    criteria: dict[str, Any],
+) -> CandidateAnalysis:
+    key = cv_analysis_key(
+        file_hash=file_hash,
+        job_public_id=job_public_id,
+        criteria_version=criteria_version,
+    )
+    cached = await get_json(key)
+    if cached is not None:
+        logger.info("Cache HIT for CV analysis key=%s", key)
+        return CandidateAnalysis.model_validate(cached)
+
+    lock_key = analysis_lock_key(
+        file_hash=file_hash,
+        job_public_id=job_public_id,
+        criteria_version=criteria_version,
+    )
+    lock_token = await acquire_lock(lock_key)
+    try:
+        if lock_token is not None:
+            # Re-check cache in case another worker populated it before we acquired the lock.
+            cached = await get_json(key)
+            if cached is not None:
+                logger.info("Cache HIT after lock for CV analysis key=%s", key)
+                return CandidateAnalysis.model_validate(cached)
+
+        logger.info("Cache MISS for CV analysis key=%s", key)
+        await check_groq_rate_limit()
+        analysis = await analyze_cv(cv_text=cv_text, criteria=criteria)
+        await set_json(
+            key,
+            analysis.model_dump(mode="json"),
+            ttl_seconds=CV_ANALYSIS_TTL_SECONDS,
+        )
+        return analysis
+    finally:
+        if lock_token is not None:
+            await release_lock(lock_key, lock_token)
 
 
 async def process_cv_payload(payload: dict[str, Any]) -> None:
@@ -53,21 +153,44 @@ async def process_cv_payload(payload: dict[str, Any]) -> None:
         )
         if active_criteria is None:
             raise LookupError("Job has no active criteria")
-        criteria = {
-            **active_criteria.criteria,
-            "requirements": [
-                {
-                    "requirement_text": requirement.requirement_text,
-                    "requirement_type": requirement.requirement_type,
-                    "importance": requirement.importance,
-                }
-                for requirement in active_criteria.requirements
-            ],
-        }
+        job_public_id = str(job.public_id)
+        criteria_version = active_criteria.version
+        criteria_cache_key = job_criteria_key(
+            job_public_id=job_public_id,
+            criteria_version=criteria_version,
+        )
+        criteria = await get_json(criteria_cache_key)
+        if criteria is None:
+            logger.info("Cache MISS for job criteria key=%s", criteria_cache_key)
+            criteria = {
+                **active_criteria.criteria,
+                "requirements": [
+                    {
+                        "requirement_text": requirement.requirement_text,
+                        "requirement_type": requirement.requirement_type,
+                        "importance": requirement.importance,
+                    }
+                    for requirement in active_criteria.requirements
+                ],
+            }
+            await set_json(
+                criteria_cache_key,
+                criteria,
+                ttl_seconds=JOB_CRITERIA_TTL_SECONDS,
+            )
+        else:
+            logger.info("Cache HIT for job criteria key=%s", criteria_cache_key)
 
     content = StorageService().download_bytes(key=storage_key)
-    cv_text = parse_cv_bytes(content=content, mime_type=mime_type)
-    analysis = await analyze_cv(cv_text=cv_text, criteria=criteria)
+    file_hash = sha256_bytes(content)
+    cv_text = await get_or_parse_cv_text(content=content, mime_type=mime_type)
+    analysis = await get_or_analyze_cv(
+        file_hash=file_hash,
+        job_public_id=job_public_id,
+        criteria_version=criteria_version,
+        cv_text=cv_text,
+        criteria=criteria,
+    )
 
     async with session_factory() as session:
         repository = CvRepository(session)

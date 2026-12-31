@@ -2,7 +2,7 @@
 
 Project: **AI-Powered CV Screening and Recruitment Management System** (Xallama Full-Stack Developer Technical Assessment)
 
-This file is the contract between the coding agent (Codex) and the developer (the "Owner"). Read it fully at the start of every session. If anything here conflicts with a default behavior, this file wins.
+This file is the contract between the coding agent and the developer (the "Owner"). The Owner switches coding tools when usage limits run out (Codex, then Copilot, then Antigravity), so **this file and `docs/HANDOFF.md` are the only memory that carries over between agents.** Read both fully at the start of every session. If anything here conflicts with a default behavior, this file wins.
 
 **The Owner has a hard deadline. Speed matters. The workflow below is deliberately lean: one approval per batch, then execute autonomously.**
 
@@ -28,9 +28,10 @@ Before starting a batch, send ONE plan message with:
 - **If the Owner says "go" without answering the decisions, your recommended defaults apply.**
 - Do not ask again between sub-steps of an approved batch.
 
-### Step 3: Execute autonomously
+### Step 3: Execute autonomously, in slices
 
-- Implement the full batch, run tests, run Docker, fix failures **inside the approved scope** without asking.
+- Build the batch in **slices** (for example: backend logic, then API, then UI). Run tests after each slice. **Leave the repo runnable at the end of every slice**, so a session cut off by usage limits never leaves broken code.
+- Fix failures **inside the approved scope** without asking.
 - Make small sensible choices yourself (naming, file layout inside the plan, minor helper code). Log notable ones in `docs/DECISIONS.md`.
 - Use real credentials already present in the Owner's `.env` (Groq, B2, Google) for the approved batch's verification. Never print, log, or commit secrets.
 
@@ -42,6 +43,7 @@ End every batch with:
 2. **Files changed:** short list.
 3. **Owner Brief** (see Section 3).
 4. Updated checkboxes **proposed** (not ticked until the Owner confirms).
+5. An updated `docs/HANDOFF.md` (see Section 1A).
 
 ### Stop and ask ONLY when
 
@@ -57,6 +59,27 @@ End every batch with:
 - Never `commit`, `push`, or change branches without the Owner saying so.
 - When the Owner asks for a commit message, follow Section 15.
 
+## 1A. Usage Limits and Handoffs
+
+The Owner may run out of usage mid-batch and continue in a different agent. To make that painless:
+
+- Writing or updating `docs/HANDOFF.md` is **always allowed without approval**. Update it at the end of every batch, at the end of every slice in a long batch, and immediately if you sense the session may be ending.
+- If the Owner says limits are low, shrink the work: do only the next slice, update the handoff, and stop at a clean boundary.
+- Never leave half-applied migrations, half-edited files, or failing tests without recording them in the handoff.
+
+`docs/HANDOFF.md` format (keep it under 40 lines):
+
+```
+# HANDOFF
+Updated: <date/time>   Agent: <tool name>
+Current batch / milestone:
+Done so far (verified):
+In progress, and the exact next step:
+Decisions made since the last handoff:
+Known issues / gotchas (failing tests, flaky bits, env quirks):
+How to run and verify (commands):
+```
+
 ## 2. Rules of Conduct
 
 - Stay inside the approved batch. Never silently expand scope. Note out-of-scope ideas in the report instead of building them.
@@ -67,7 +90,7 @@ End every batch with:
 
 ## 3. Explanation Requirement (compact, still graded)
 
-The assessment grades the Owner's understanding. Explanation is delivered **at the end of each batch**, not before each change.
+The assessment grades the Owner's understanding. Explanation is delivered **at the end of each batch**, not before each change. Exception: **M8 (Redis)**, see its checklist.
 
 ### Owner Brief (max ~25 lines, end of every batch)
 
@@ -79,7 +102,7 @@ The assessment grades the Owner's understanding. Explanation is delivered **at t
 ### Teach-Back
 
 - After the brief, ask **2 short probing questions** about the batch. The Owner may answer briefly or say "skip".
-- Before the project is finished, run a **Final Mock Review**: Codex plays the interviewer and asks the Owner to explain the whole system, then each technology. Keep it to ~15 questions.
+- Before the project is finished, run a **Final Mock Review**: the agent plays the interviewer and asks the Owner to explain the whole system, then each technology. Keep it to ~15 questions.
 - With the Owner's approval, record explanations in `docs/ARCHITECTURE.md` (Owner's words) and decisions in `docs/DECISIONS.md`.
 
 ## 4. Project Overview
@@ -94,20 +117,20 @@ Recruiters define job criteria, upload multiple CVs, and the system screens, eva
 | ---------------- | ---------------------------------------------------------------- | ------------------ |
 | Frontend         | **React (Vite) + TypeScript + Tailwind**                         | Decided            |
 | Backend          | **FastAPI (Python)**                                             | Decided            |
-| AI               | **Groq API (free tier)**, LLM-based CV analysis                  | Decided            |
+| AI               | **Groq API (free tier)**, LLM-based CV analysis                  | Decided, in use    |
 | Database         | PostgreSQL                                                       | **MUST**           |
 | Message broker   | RabbitMQ                                                         | **MUST**           |
 | Cache            | Redis                                                            | **MUST**           |
 | DB admin UI      | Adminer, included in docker-compose                              | Required           |
 | Containerization | Docker and Docker Compose                                        | **MUST**           |
-| Cloud storage    | **Backblaze B2** (S3-compatible, accessed with `boto3`)          | Decided            |
+| Cloud storage    | **Backblaze B2** (S3-compatible, accessed with `boto3`)          | Decided, in use    |
 | Gmail            | Google OAuth 2.0 + Google's official Gmail client                | Required (Phase 2) |
 | Scheduler        | **APScheduler** in a separate scheduler container                | Decided            |
-| CV parsing       | **pypdf** (PDF) + **python-docx** (DOCX)                         | Decided            |
-| RabbitMQ client  | **aio-pika** (async consumer; scale by adding worker containers) | Decided            |
+| CV parsing       | **pypdf** (PDF) + **python-docx** (DOCX)                         | Decided, in use    |
+| RabbitMQ client  | **aio-pika** (async consumer; scale by adding worker containers) | Decided, in use    |
 | Python           | **3.12+** (`python:3.12-slim` in Docker)                         | Decided            |
 
-**All infrastructure services must run through Docker.** Anything not listed above can be chosen by Codex using sensible defaults and logged in `docs/DECISIONS.md`, unless it is a major fork (then put it in the batch plan).
+**All infrastructure services must run through Docker.** Anything not listed above can be chosen by the agent using sensible defaults and logged in `docs/DECISIONS.md`, unless it is a major fork (then put it in the batch plan).
 
 **Everything must be free.** No paid services and no credit card. If a service or library turns out to need payment or a card, stop and tell the Owner. Groq's free tier has rate limits; design for them (low worker concurrency, retry with backoff on 429, Redis caching). Use fake or sample CVs, not real people's CVs, while on the free tier.
 
@@ -119,7 +142,7 @@ API --> cloud storage (store CV file)
 API --> PostgreSQL (candidate/CV record, status=pending, processing job)
 API --> RabbitMQ (publish job)
 Worker <-- RabbitMQ (consume job)
-Worker --> cloud storage (download CV) --> parse PDF/DOCX --> LLM
+Worker --> cloud storage (download CV) --> parse PDF/DOCX --> LLM (Groq)
 Worker --> PostgreSQL (store analysis + score + explanation; status=processed|failed)
 Redis: cache (parsed text, LLM results, job criteria, rate limiting / temp data)
 Scheduler (every 5 min) --> Gmail API --> attachments --> same upload pipeline
@@ -130,31 +153,43 @@ Background jobs must never block the main application.
 
 ## 7. Current Status (as reported by the Owner)
 
-**Done:** FastAPI backend, React/Vite/TS frontend, JWT auth, recruiter job-criteria CRUD, PostgreSQL + migrations, RabbitMQ, Redis, Adminer, Docker Compose with health checks, multi-file PDF/DOCX upload, B2 storage, signed download URLs, async processing via RabbitMQ (queue, retry, DLQ, idempotency, crash recovery, status API, frontend status polling and retry). 33 backend tests passing. Latest commit: `2617a52 feat(m6): complete asynchronous CV processing`.
+**Done:**
 
-**Not done:** Groq analysis and scoring (M7), Redis caching use (M8), ranking dashboard and explainability UI (M9), Gmail OAuth (M10), Gmail scheduler and dedup (M11), email/CV dashboard (M12), hardening, README, final review (M13).
+- Foundation: FastAPI backend, React/Vite/TS frontend, JWT auth, recruiter job-criteria CRUD, PostgreSQL + migrations, RabbitMQ, Redis, Adminer, Docker Compose with health checks
+- M5: multi-file PDF/DOCX upload, B2 storage, signed download URLs
+- M6: async processing via RabbitMQ (queue, retry, DLQ, idempotency, crash recovery, status API, frontend status polling and retry)
+- **M7: Groq-based CV analysis and explainable scoring (completed by the Owner using a different agent after Copilot's limit ran out)**
+- Test count and latest commit: check `pytest` output and `git log -1` rather than trusting old numbers (33 tests and commit `2617a52` were the M6 state)
 
-### First task for Codex (read-only audit, no plan approval needed)
+**Not done:** Redis caching use (M8), ranking dashboard and explainability UI (M9), Gmail OAuth (M10), Gmail scheduler and dedup (M11), email/CV dashboard (M12), hardening, README, final review (M13).
 
-Audit the repo against the M0-M4 checklists below and report in ONE message which items are actually complete, with evidence (file or test). Propose checkbox updates. Do not change files.
+**Current batch: M8 (Redis).**
 
-## 8. Remaining Execution Plan (merged batches, fastest path)
+### First task in any new session (read-only, no plan approval needed)
+
+1. Read `docs/HANDOFF.md` if it exists.
+2. Check that M7 as implemented matches the checklist below (look for the Groq client, prompt, JSON schema and validation, rate-limit handling, and tests) and report any gaps in ONE message.
+3. If M0-M4 have not been audited yet, audit them too and propose checkbox updates. Do not change files in this step.
+
+## 8. Remaining Execution Plan (fastest path)
 
 Deadline-driven order. Each batch ends runnable and demoable.
 
-| Batch | Scope                                           | Notes                                                                                                 |
-| ----- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| A     | **M7 + M8**: Groq scoring and Redis caching     | Worker calls Groq with structured JSON, saves explainable result, caches by file hash + criteria version, backoff on 429 |
-| B     | **M9**: ranking dashboard and explainability UI | Sortable list, score breakdown per requirement, extracted info, original CV link, "AI-assisted" label |
-| C     | **M10 + M11**: Gmail OAuth and 5-minute scheduler | OAuth connect, encrypted tokens, scheduler container, dedup by message ID + attachment ID, reuse upload pipeline |
-| D     | **M12**: email and CV management dashboard      | All required columns, status filters/badges, manual and Gmail CVs together                           |
-| E     | **M13**: hardening, tests, README, final review | Clean-clone `docker compose up`, README, security pass, Final Mock Review                            |
+| Batch | Scope                                             | Notes                                                                                                                                       |
+| ----- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A     | **M8**: Redis caching and rate limiting           | **Current.** Cache Groq results by file hash + job + criteria version, parsed text, rate limiting for API and Groq calls, Redis failure = cache miss |
+| B     | **M9**: ranking dashboard and explainability UI   | Sortable list, score breakdown per requirement, extracted info, original CV link, "AI-assisted" label                                       |
+| C     | **M10 + M11**: Gmail OAuth and 5-minute scheduler | OAuth connect, encrypted tokens, scheduler container, dedup by message ID + attachment ID, reuse upload pipeline                           |
+| D     | **M12**: email and CV management dashboard        | All required columns, status filters/badges, manual and Gmail CVs together                                                                  |
+| E     | **M13**: hardening, tests, README, final review   | Clean-clone `docker compose up`, README, security pass, Final Mock Review                                                                   |
 
 Priority rule: if time runs short, finish **every required deliverable at a working baseline** before polishing any one of them.
 
+Owner prep that can run in parallel with batches A and B: set up the Google Cloud project, enable the Gmail API, create the OAuth client (web app, local redirect URI), and add the Owner's Gmail as a test user.
+
 ## 9. Milestones and Requirements Checklist
 
-Mark a box `[x]` only after the Owner confirms. Codex proposes updates at the end of each batch.
+Mark a box `[x]` only after the Owner confirms. The agent proposes updates at the end of each batch.
 
 ### M0: Planning and Decisions (no code)
 
@@ -225,7 +260,7 @@ Mark a box `[x]` only after the Owner confirms. Codex proposes updates at the en
 ### M6: RabbitMQ Asynchronous Processing (Phase 1 Background Processing)
 
 - [x] Workflow steps (1)-(4) and (6) implemented: recruiter uploads CVs, backend stores files and creates processing jobs, RabbitMQ queues the jobs, background workers process (parse) the CVs, results/status stored in PostgreSQL
-- [ ] Workflow step (5) AI evaluates each CV: **moved to M7**
+- [x] Workflow step (5) AI evaluates each CV (done in M7)
 - [ ] Workflow step (7) frontend displays updated rankings: **moved to M9**
 - [x] CV analysis happens **only** asynchronously through RabbitMQ
 - [x] Background jobs never block the main application
@@ -237,26 +272,45 @@ Mark a box `[x]` only after the Owner confirms. Codex proposes updates at the en
 
 ### M7: AI-Powered CV Analysis and Explainable Scoring (Phase 1 Reqs 2 and 3)
 
-- [ ] Extract text from PDF and DOCX reliably
-- [ ] Extract relevant candidate information (name if available, contact details, skills, experience, education, qualifications)
-- [ ] Use an LLM to evaluate candidates against job requirements
-- [ ] Identify skills, experience, and qualifications
-- [ ] Generate a **match score** for each candidate
-- [ ] Scoring goes **beyond simple keyword matching**
-- [ ] The AI distinguishes **mandatory vs preferred** requirements
-- [ ] **Explainable scoring**: per-requirement results (matched, partial, missing), evidence from the CV, reasoning summary, and score breakdown
-- [ ] Structured, validated JSON output from the LLM, with handling for malformed responses
-- [ ] Rankings assist recruiters and **never auto-reject** candidates
-- [ ] Graceful handling of AI failures, timeouts, and rate limits
-- [ ] Explanation: LLM prompting, structured outputs, scoring design, prompt-injection risk in CV text
-- [ ] Teach-Back checkpoint
+Implementation reported complete by the Owner. The agent verifies it against this list in the first task of the next session.
 
-### M8: Redis Integration
+- [x] Extract text from PDF and DOCX reliably
+- [x] Extract relevant candidate information (name if available, contact details, skills, experience, education, qualifications)
+- [x] Use an LLM (Groq) to evaluate candidates against job requirements
+- [x] Identify skills, experience, and qualifications
+- [x] Generate a **match score** for each candidate
+- [x] Scoring goes **beyond simple keyword matching**
+- [x] The AI distinguishes **mandatory vs preferred** requirements
+- [x] **Explainable scoring**: per-requirement results (matched, partial, missing), evidence from the CV, reasoning summary, and score breakdown
+- [x] Structured, validated JSON output from the LLM, with handling for malformed responses
+- [x] Rankings assist recruiters and **never auto-reject** candidates
+- [x] Graceful handling of AI failures, timeouts, and rate limits
+- [ ] Explanation: LLM prompting, structured outputs, scoring design, prompt-injection risk in CV text (Owner to confirm done)
+- [ ] Teach-Back checkpoint (Owner to confirm done)
 
-- [ ] Redis used for appropriate caching or temporary data (e.g. parsed CV text, LLM results keyed by file hash + criteria version, job criteria cache, rate limiting, short-lived status data)
+### M8: Redis Integration (CURRENT BATCH)
+
+**Special rule for M8: the Owner must fully understand Redis caching.** Unlike other batches, explain before you build. The batch plan must include a **cache design table** with one row per cache: purpose, key format, stored value, TTL, invalidation approach, and behavior if Redis is down. Wait for the Owner's "go" on the table, then implement, then quiz the Owner (see below).
+
+Design requirements:
+
+- Pattern: **cache-aside** (application code reads Redis first, computes on a miss, stores the result with a TTL).
+- Analysis cache key includes the **SHA-256 of the file bytes**, the job id, and the **criteria version** (so editing criteria never serves stale scores; old keys simply expire).
+- **Redis failure must be treated as a cache miss**: catch connection errors, log them, continue to compute. Redis is never a single point of failure and never the source of truth (PostgreSQL is).
+- Cache only derived or recomputable data. Never cache tokens, passwords, or the only copy of anything.
+- Consider a short Redis lock (`SET key value NX EX <seconds>`) so two workers do not call Groq for the same cache miss at the same time.
+- Rate limiting uses atomic counters with expiry (`INCR` + `EXPIRE`) per window, both for the API (e.g. login and upload) and for outbound Groq calls.
+
+Checklist:
+
+- [ ] Redis used for appropriate caching or temporary data (LLM results keyed by file hash + job + criteria version, parsed CV text keyed by file hash, job criteria cache, rate limiting, short-lived status data)
+- [ ] Cache hit and miss behavior verified with a test (second analysis of the same CV and criteria does not call Groq)
+- [ ] Criteria change verified to cause a miss (version bump)
+- [ ] Redis down verified to degrade gracefully (cache miss, job still completes)
+- [ ] Rate limiting implemented and verified (returns 429 when exceeded)
 - [ ] Cache invalidation strategy defined and explained
 - [ ] Explanation: Redis, TTLs, cache-aside pattern, what should and should not be cached
-- [ ] Teach-Back checkpoint
+- [ ] Teach-Back checkpoint: Owner answers these in their own words: (1) why old results are not served after a criteria edit, (2) same CV with a different filename: hit or miss and why, (3) what happens if Redis is down, (4) why the key uses a file hash and not the filename, (5) why Redis is not the permanent store
 
 ### M9: Candidate Ranking and Management Dashboard (Phase 1 Req 3; Phase 2 Req 3, part 1)
 
@@ -315,8 +369,8 @@ Mark a box `[x]` only after the Owner confirms. Codex proposes updates at the en
 
 - [ ] 1. Complete frontend and backend source code (M3-M12)
 - [ ] 2. Job criteria configuration (M4)
-- [ ] 3. AI-powered CV analysis and candidate ranking (M7, M9)
-- [ ] 4. Explainable candidate scoring (M7, M9)
+- [ ] 3. AI-powered CV analysis and candidate ranking (M7 done, M9 pending)
+- [ ] 4. Explainable candidate scoring (M7 done, M9 pending for the UI)
 - [ ] 5. RabbitMQ asynchronous processing (M6)
 - [ ] 6. Redis integration (M8)
 - [ ] 7. PostgreSQL database and migrations (M2)
@@ -348,7 +402,7 @@ The work is judged on all of these. Keep them in mind in every plan.
 - Clean, maintainable, scalable code. Small modules, clear names, no dead code.
 - Background jobs must not block the main application.
 - Credentials, API keys, and OAuth tokens are handled securely: never hard-coded, never committed, never logged, and encrypted at rest where stored.
-- Fail gracefully: AI, Gmail, storage, queue, and database errors must produce clear statuses and messages, not crashes.
+- Fail gracefully: AI, Gmail, storage, queue, cache, and database errors must produce clear statuses and messages, not crashes.
 - AI rankings are transparent and assist recruiters. No automatic rejection.
 - Treat CV text as untrusted input (guard against prompt injection and malicious files).
 - Do not add features beyond the approved batch plan.
@@ -357,18 +411,17 @@ The work is judged on all of these. Keep them in mind in every plan.
 
 At the beginning of every session:
 
-1. Read this file.
+1. Read this file and `docs/HANDOFF.md` (if it exists).
 2. Check the repo state (read-only) and the checkboxes.
 3. Tell the Owner in 3-5 lines: current batch, what is done, what is next.
-4. Send the batch plan (Section 1, Step 1) and wait for "go".
-
-If the context gets long, offer a 5-line summary (current batch, decisions, next step, open questions) so the Owner can start a fresh session.
+4. Send the batch plan (Section 1, Step 1) and wait for "go". For M8, include the cache design table.
 
 ## 14. Definition of Done (per batch)
 
 - Every checkbox in the batch scope works and was verified by running it (tests and/or Docker)
 - Errors and edge cases for the batch are handled
 - The Owner Brief and Teach-Back questions were delivered
+- `docs/HANDOFF.md` is updated
 - The Owner has confirmed checkbox updates
 
 ## 15. Commit Message Instruction
@@ -389,4 +442,6 @@ If the context gets long, offer a 5-line summary (current batch, decisions, next
 - LLM: Groq API free tier (replaces Gemini)
 - Storage: Backblaze B2 via boto3 (replaces AWS S3)
 - Constraint: everything free, no card
-- Workflow (updated for deadline): one approval per batch, autonomous execution, Owner Brief at the end (replaces per-step approval)
+- Workflow (updated for deadline): one approval per batch, autonomous execution in slices, Owner Brief at the end (replaces per-step approval)
+- Agents: Owner switches tools when limits run out (Codex, Copilot, Antigravity); continuity via this file and `docs/HANDOFF.md`
+- M8 exception: Redis design is explained and approved before implementation, because the Owner must fully understand it

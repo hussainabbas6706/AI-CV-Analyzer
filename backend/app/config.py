@@ -30,6 +30,10 @@ class Settings:
     jwt_expire_minutes: int
     auth_rate_limit: int
     auth_rate_window_seconds: int
+    upload_rate_limit: int
+    upload_rate_window_seconds: int
+    groq_rate_limit: int
+    groq_rate_window_seconds: int
     cors_origins: tuple[str, ...]
     b2_endpoint: str | None
     b2_bucket: str | None
@@ -67,6 +71,10 @@ def get_settings() -> Settings:
         jwt_expire_minutes=int(os.getenv("JWT_EXPIRE_MINUTES", "60")),
         auth_rate_limit=int(os.getenv("AUTH_RATE_LIMIT", "5")),
         auth_rate_window_seconds=int(os.getenv("AUTH_RATE_WINDOW_SECONDS", "60")),
+        upload_rate_limit=int(os.getenv("UPLOAD_RATE_LIMIT", "10")),
+        upload_rate_window_seconds=int(os.getenv("UPLOAD_RATE_WINDOW_SECONDS", "60")),
+        groq_rate_limit=int(os.getenv("GROQ_RATE_LIMIT", "20")),
+        groq_rate_window_seconds=int(os.getenv("GROQ_RATE_WINDOW_SECONDS", "60")),
         cors_origins=tuple(
             origin.strip()
             for origin in os.getenv(

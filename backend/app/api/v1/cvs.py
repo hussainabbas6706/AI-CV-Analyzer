@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies.auth import get_current_user
 from app.api.dependencies.database import get_db_session
+from app.api.dependencies.rate_limit import enforce_upload_rate_limit
 from app.config import get_settings
 from app.core.errors import AppError
 from app.core.file_validation import FileValidationError, validate_cv_file
@@ -60,6 +61,7 @@ async def upload_cvs(
     job_id: UUID = Form(...),
     session: AsyncSession = Depends(get_db_session),
     user: User = Depends(get_current_user),
+    _: None = Depends(enforce_upload_rate_limit),
 ) -> list[CvFileResponse]:
     if not files:
         raise AppError(code="NO_CV_FILES", detail="At least one CV file is required", status_code=400)
