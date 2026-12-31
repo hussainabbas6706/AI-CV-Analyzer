@@ -99,6 +99,7 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/api/v1/gmail/callback}
       OAUTH_ENCRYPTION_KEY: ${OAUTH_ENCRYPTION_KEY:-}
       GMAIL_POLL_INTERVAL_MINUTES: ${GMAIL_POLL_INTERVAL_MINUTES:-5}
+      GMAIL_SEARCH_QUERY: ${GMAIL_SEARCH_QUERY:-has:attachment (resume OR cv OR application OR job OR hiring)}
     ports:
       - "${API_PORT}:8000"
     depends_on:
@@ -174,6 +175,7 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/api/v1/gmail/callback}
       OAUTH_ENCRYPTION_KEY: ${OAUTH_ENCRYPTION_KEY:-}
       GMAIL_POLL_INTERVAL_MINUTES: ${GMAIL_POLL_INTERVAL_MINUTES:-5}
+      GMAIL_SEARCH_QUERY: ${GMAIL_SEARCH_QUERY:-has:attachment (resume OR cv OR application OR job OR hiring)}
     depends_on:
       postgres:
         condition: service_healthy

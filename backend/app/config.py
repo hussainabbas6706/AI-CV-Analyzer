@@ -45,6 +45,7 @@ class Settings:
     google_redirect_uri: str | None
     oauth_encryption_key: str | None
     gmail_poll_interval_minutes: int
+    gmail_search_query: str
 
 
 def get_settings() -> Settings:
@@ -101,4 +102,8 @@ def get_settings() -> Settings:
         ),
         oauth_encryption_key=os.getenv("OAUTH_ENCRYPTION_KEY"),
         gmail_poll_interval_minutes=int(os.getenv("GMAIL_POLL_INTERVAL_MINUTES", "5")),
+        gmail_search_query=os.getenv(
+            "GMAIL_SEARCH_QUERY",
+            "has:attachment (resume OR cv OR application OR job OR hiring)",
+        ),
     )

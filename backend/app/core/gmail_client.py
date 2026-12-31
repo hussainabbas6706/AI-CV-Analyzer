@@ -189,11 +189,12 @@ def list_messages_with_cv_attachments(
 ) -> list[GmailMessageMeta]:
     """Fetch recent messages that contain at least one PDF/DOCX attachment."""
     try:
+        search_query = get_settings().gmail_search_query
         service = build("gmail", "v1", credentials=creds, cache_discovery=False)
         response = (
             service.users()
             .messages()
-            .list(userId="me", q="has:attachment", maxResults=max_results)
+            .list(userId="me", q=search_query, maxResults=max_results)
             .execute()
         )
         items = response.get("messages") or []
