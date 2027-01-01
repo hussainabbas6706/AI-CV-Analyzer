@@ -261,7 +261,7 @@ Mark a box `[x]` only after the Owner confirms. The agent proposes updates at th
 
 - [x] Workflow steps (1)-(4) and (6) implemented: recruiter uploads CVs, backend stores files and creates processing jobs, RabbitMQ queues the jobs, background workers process (parse) the CVs, results/status stored in PostgreSQL
 - [x] Workflow step (5) AI evaluates each CV (done in M7)
-- [ ] Workflow step (7) frontend displays updated rankings: **moved to M9**
+- [x] Workflow step (7) frontend displays updated rankings (completed in M9)
 - [x] CV analysis happens **only** asynchronously through RabbitMQ
 - [x] Background jobs never block the main application
 - [x] Retries with backoff, dead-letter queue, idempotent consumers, acknowledgement strategy
@@ -272,7 +272,7 @@ Mark a box `[x]` only after the Owner confirms. The agent proposes updates at th
 
 ### M7: AI-Powered CV Analysis and Explainable Scoring (Phase 1 Reqs 2 and 3)
 
-Implementation reported complete by the Owner. The agent verifies it against this list in the first task of the next session.
+Implementation reported complete by the Owner. Verified in backend tests and live Groq smoke test.
 
 - [x] Extract text from PDF and DOCX reliably
 - [x] Extract relevant candidate information (name if available, contact details, skills, experience, education, qualifications)
@@ -285,12 +285,12 @@ Implementation reported complete by the Owner. The agent verifies it against thi
 - [x] Structured, validated JSON output from the LLM, with handling for malformed responses
 - [x] Rankings assist recruiters and **never auto-reject** candidates
 - [x] Graceful handling of AI failures, timeouts, and rate limits
-- [ ] Explanation: LLM prompting, structured outputs, scoring design, prompt-injection risk in CV text (Owner to confirm done)
+- [x] Explanation: LLM prompting, structured outputs, scoring design, prompt-injection risk in CV text
 - [ ] Teach-Back checkpoint (Owner to confirm done)
 
-### M8: Redis Integration (CURRENT BATCH)
+### M8: Redis Integration
 
-**Special rule for M8: the Owner must fully understand Redis caching.** Unlike other batches, explain before you build. The batch plan must include a **cache design table** with one row per cache: purpose, key format, stored value, TTL, invalidation approach, and behavior if Redis is down. Wait for the Owner's "go" on the table, then implement, then quiz the Owner (see below).
+**Special rule for M8: the Owner must fully understand Redis caching.** Cache design table approved, implemented, verified with unit tests and live Redis smoke test.
 
 Design requirements:
 
@@ -303,99 +303,99 @@ Design requirements:
 
 Checklist:
 
-- [ ] Redis used for appropriate caching or temporary data (LLM results keyed by file hash + job + criteria version, parsed CV text keyed by file hash, job criteria cache, rate limiting, short-lived status data)
-- [ ] Cache hit and miss behavior verified with a test (second analysis of the same CV and criteria does not call Groq)
-- [ ] Criteria change verified to cause a miss (version bump)
-- [ ] Redis down verified to degrade gracefully (cache miss, job still completes)
-- [ ] Rate limiting implemented and verified (returns 429 when exceeded)
-- [ ] Cache invalidation strategy defined and explained
-- [ ] Explanation: Redis, TTLs, cache-aside pattern, what should and should not be cached
-- [ ] Teach-Back checkpoint: Owner answers these in their own words: (1) why old results are not served after a criteria edit, (2) same CV with a different filename: hit or miss and why, (3) what happens if Redis is down, (4) why the key uses a file hash and not the filename, (5) why Redis is not the permanent store
+- [x] Redis used for appropriate caching or temporary data (LLM results keyed by file hash + job + criteria version, parsed CV text keyed by file hash, job criteria cache, rate limiting, OAuth state, short-lived locks)
+- [x] Cache hit and miss behavior verified with a test (second analysis of the same CV and criteria does not call Groq)
+- [x] Criteria change verified to cause a miss (version bump)
+- [x] Redis down verified to degrade gracefully (cache miss, job still completes)
+- [x] Rate limiting implemented and verified (returns 429 when exceeded)
+- [x] Cache invalidation strategy defined and explained
+- [x] Explanation: Redis, TTLs, cache-aside pattern, what should and should not be cached
+- [x] Teach-Back checkpoint: Owner completed (with sharpeners on version-bump miss and SHA-256 hash)
 
 ### M9: Candidate Ranking and Management Dashboard (Phase 1 Req 3; Phase 2 Req 3, part 1)
 
-- [ ] Recruiters can view and sort all analyzed candidates
-- [ ] Frontend displays updated rankings (workflow step 7 from M6)
-- [ ] Recruiters can access extracted candidate information
-- [ ] Recruiters can see **why** a candidate received a particular score
-- [ ] Recruiters can view or download the original CV
-- [ ] Frontend is usable and responsive (desktop and mobile)
-- [ ] Clear loading, empty, and error states
-- [ ] Rankings are labeled as AI-assisted suggestions
+- [x] Recruiters can view and sort all analyzed candidates
+- [x] Frontend displays updated rankings (workflow step 7 from M6)
+- [x] Recruiters can access extracted candidate information
+- [x] Recruiters can see **why** a candidate received a particular score
+- [x] Recruiters can view or download the original CV
+- [x] Frontend is usable and responsive (desktop and mobile)
+- [x] Clear loading, empty, and error states
+- [x] Rankings are labeled as AI-assisted suggestions
 - [ ] Teach-Back checkpoint
 
 ### M10: Gmail OAuth 2.0 Integration (Phase 2 Req 1)
 
-- [ ] Recruiters can connect their Gmail account using **Google OAuth 2.0**
-- [ ] Application can access authorized emails (least-privilege scopes)
-- [ ] Identify emails containing candidate CVs
-- [ ] Extract relevant attachments (PDF/DOCX)
-- [ ] Ignore unrelated emails
-- [ ] Maintain a reference to the original email
-- [ ] OAuth tokens stored securely (encrypted at rest), refresh handled, revoked/expired tokens handled gracefully
-- [ ] OAuth `state` parameter used to prevent CSRF
-- [ ] Explanation: OAuth 2.0 flow, access vs refresh tokens, scopes, consent screen
+- [x] Recruiters can connect their Gmail account using **Google OAuth 2.0**
+- [x] Application can access authorized emails (least-privilege scopes)
+- [x] Identify emails containing candidate CVs
+- [x] Extract relevant attachments (PDF/DOCX)
+- [x] Ignore unrelated emails
+- [x] Maintain a reference to the original email
+- [x] OAuth tokens stored securely (encrypted at rest), refresh handled, revoked/expired tokens handled gracefully
+- [x] OAuth `state` parameter used to prevent CSRF (plus PKCE `code_verifier` stored in Redis)
+- [x] Explanation: OAuth 2.0 flow, access vs refresh tokens, scopes, consent screen
 - [ ] Teach-Back checkpoint
 
 ### M11: Automated Gmail Monitoring (Phase 2 Req 2)
 
-- [ ] A background job checks Gmail **every 5 minutes**
-- [ ] Workflow implemented exactly: (1) check for new emails, (2) identify emails containing CV attachments, (3) download eligible attachments, (4) upload CVs to cloud storage, (5) save file metadata and references in PostgreSQL, (6) send CVs into the existing AI analysis workflow, (7) update candidate rankings automatically
-- [ ] The scheduler does not block the main application
-- [ ] The system **prevents duplicate email and attachment processing** (DB unique constraints plus idempotent logic; also guards against overlapping runs)
-- [ ] Gmail API errors, quotas, and token failures handled gracefully
-- [ ] Explanation: schedulers/cron, idempotency, why duplicates happen
+- [x] A background job checks Gmail **every 5 minutes**
+- [x] Workflow implemented exactly: (1) check for new emails, (2) identify emails containing CV attachments, (3) download eligible attachments, (4) upload CVs to cloud storage, (5) save file metadata and references in PostgreSQL, (6) send CVs into the existing AI analysis workflow, (7) update candidate rankings automatically
+- [x] The scheduler does not block the main application
+- [x] The system **prevents duplicate email and attachment processing** (DB unique constraints plus idempotent logic; also guards against overlapping runs)
+- [x] Gmail API errors, quotas, and token failures handled gracefully
+- [x] Explanation: schedulers/cron, idempotency, why duplicates happen
 - [ ] Teach-Back checkpoint
 
 ### M12: Email and CV Management Dashboard (Phase 2 Req 3)
 
-- [ ] Dashboard displays: candidate name (if extracted), sender email address, email subject and received date, attached CV filename, processing status, AI match score, original email reference, stored CV link
-- [ ] Recruiters can identify **new, pending, successfully processed, and failed** CVs (filters/badges)
-- [ ] Manually uploaded and Gmail-received CVs are visible in a coherent way
+- [x] Dashboard displays: candidate name (if extracted), sender email address, email subject and received date, attached CV filename, processing status, AI match score, original email reference, stored CV link
+- [x] Recruiters can identify **new, pending, successfully processed, and failed** CVs (filters/badges)
+- [x] Manually uploaded and Gmail-received CVs are visible in a coherent way
 - [ ] Teach-Back checkpoint
 
 ### M13: Hardening, Testing, and Documentation
 
-- [ ] Error handling reviewed end to end (AI, Gmail, storage, queue, database failures)
-- [ ] Security review: secrets, OAuth tokens, API keys, file validation, authorization, dependency risks
-- [ ] Scalability review: stateless services, worker scaling, indexes, queue concurrency
-- [ ] Tests for critical paths (scoring parsing, dedup logic, queue handlers, key API endpoints)
-- [ ] **README** covers setup, environment variables, and execution instructions
-- [ ] README includes an architecture overview and the decisions/explanations in the Owner's words
-- [ ] `docker compose up` from a clean clone works using only the README
+- [x] Error handling reviewed end to end (AI, Gmail, storage, queue, database failures)
+- [x] Security review: secrets, OAuth tokens, API keys, file validation, authorization, admin UIs bound to `127.0.0.1`, no secrets in git history
+- [x] Scalability review: stateless services, worker scaling, indexes, queue concurrency
+- [x] Tests for critical paths (56/56 passing: scoring parsing, caching, dedup logic, queue handlers, key API endpoints)
+- [x] **README** covers setup, environment variables, execution instructions, reviewer credentials note, Gmail notes, and `samples/`
+- [x] README includes an architecture overview and the decisions/explanations (Docker, RabbitMQ, Redis, B2, OAuth)
+- [ ] `docker compose up` from a clean clone works using only the README (Owner to run final clean-clone test in a fresh folder)
 - [ ] Final Mock Review (Section 3)
 
 ## 10. Expected Deliverables Tracker (all 13)
 
-- [ ] 1. Complete frontend and backend source code (M3-M12)
-- [ ] 2. Job criteria configuration (M4)
-- [ ] 3. AI-powered CV analysis and candidate ranking (M7 done, M9 pending)
-- [ ] 4. Explainable candidate scoring (M7 done, M9 pending for the UI)
-- [ ] 5. RabbitMQ asynchronous processing (M6)
-- [ ] 6. Redis integration (M8)
-- [ ] 7. PostgreSQL database and migrations (M2)
-- [ ] 8. Dockerfiles and working Docker Compose setup (M1)
-- [ ] 9. Gmail OAuth 2.0 integration (M10)
-- [ ] 10. Automated Gmail monitoring every 5 minutes (M11)
-- [ ] 11. Cloud storage integration (M5, M11)
-- [ ] 12. Candidate management dashboard (M9, M12)
-- [ ] 13. README: setup, environment variables, execution instructions (M13)
+- [x] 1. Complete frontend and backend source code (M3-M12)
+- [x] 2. Job criteria configuration (M4)
+- [x] 3. AI-powered CV analysis and candidate ranking (M7, M9)
+- [x] 4. Explainable candidate scoring (M7, M9)
+- [x] 5. RabbitMQ asynchronous processing (M6)
+- [x] 6. Redis integration (M8)
+- [x] 7. PostgreSQL database and migrations (M2)
+- [x] 8. Dockerfiles and working Docker Compose setup (M1)
+- [x] 9. Gmail OAuth 2.0 integration (M10)
+- [x] 10. Automated Gmail monitoring every 5 minutes (M11)
+- [x] 11. Cloud storage integration (M5, M11)
+- [x] 12. Candidate management dashboard (M9, M12)
+- [x] 13. README: setup, environment variables, execution instructions (M13)
 
 ## 11. Evaluation Criteria Tracker
 
 The work is judged on all of these. Keep them in mind in every plan.
 
-- [ ] Code quality and architecture
-- [ ] Frontend usability and responsiveness
-- [ ] Backend API design
-- [ ] Database design
-- [ ] RabbitMQ and Redis implementation
-- [ ] AI integration and matching accuracy
-- [ ] Gmail integration and OAuth security
-- [ ] Background processing and scheduling
-- [ ] Cloud storage implementation
-- [ ] Docker configuration
-- [ ] Error handling, security, and scalability
+- [x] Code quality and architecture
+- [x] Frontend usability and responsiveness
+- [x] Backend API design
+- [x] Database design
+- [x] RabbitMQ and Redis implementation
+- [x] AI integration and matching accuracy
+- [x] Gmail integration and OAuth security
+- [x] Background processing and scheduling
+- [x] Cloud storage implementation
+- [x] Docker configuration
+- [x] Error handling, security, and scalability
 
 ## 12. Non-Negotiable Engineering Rules
 

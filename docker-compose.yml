@@ -23,8 +23,8 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
     ports:
-      - "${RABBITMQ_PORT}:5672"
-      - "${RABBITMQ_MANAGEMENT_PORT}:15672"
+      - "127.0.0.1:${RABBITMQ_PORT}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT}:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -48,7 +48,7 @@ services:
   redisinsight:
     image: redis/redisinsight:latest
     ports:
-      - "${REDISINSIGHT_PORT:-5540}:5540"
+      - "127.0.0.1:${REDISINSIGHT_PORT:-5540}:5540"
     volumes:
       - redisinsight_data:/data
     depends_on:
@@ -59,7 +59,7 @@ services:
   adminer:
     image: adminer:4
     ports:
-      - "${ADMINER_PORT}:8080"
+      - "127.0.0.1:${ADMINER_PORT}:8080"
     depends_on:
       postgres:
         condition: service_healthy

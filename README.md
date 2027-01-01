@@ -60,6 +60,9 @@ APScheduler Container (every 5 min, Redis overlap lock)
    docker compose up --build
    ```
    Alembic migrations run automatically before `api`, `worker`, and `scheduler` start.
+4. **Try it in 1 minute:** Register a recruiter account, create a job position, and upload the fake CVs from [`samples/`](samples/).
+
+> **Credentials for reviewers:** Running CV upload and AI scoring requires two **free** accounts (no credit card): a **Backblaze B2** bucket (S3-compatible keys) and a **Groq API** key. **Gmail integration is optional** — the stack and scheduler start cleanly even if all `GOOGLE_*` and `OAUTH_ENCRYPTION_KEY` values are left empty. If you are reviewing this submission, use the test keys shared privately with the submission message (never committed to git).
 
 ### Local Service URLs
 
@@ -68,9 +71,11 @@ APScheduler Container (every 5 min, Redis overlap lock)
 | Frontend UI | `http://localhost:5173` |
 | API Swagger Docs | `http://localhost:8000/docs` |
 | API Health Check | `http://localhost:8000/health` |
-| RabbitMQ Management | `http://localhost:15672` |
-| Adminer (PostgreSQL) | `http://localhost:8080` |
-| RedisInsight | `http://localhost:5540` |
+| RabbitMQ Management | `http://127.0.0.1:15672` |
+| Adminer (PostgreSQL) | `http://127.0.0.1:8080` |
+| RedisInsight | `http://127.0.0.1:5540` |
+
+Admin UIs (RabbitMQ Management, Adminer, and RedisInsight) are bound to `127.0.0.1` so they are only reachable from the local machine.
 
 ---
 
@@ -112,7 +117,33 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 4. Create an **OAuth client ID** (Web application) with redirect URI `http://localhost:8000/api/v1/gmail/callback`.
 5. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `OAUTH_ENCRYPTION_KEY` in `.env`, then restart `api` and `scheduler`.
 
-> While on the Groq free tier, test with **fake/sample CVs** rather than real personal resumes.
+> While on the Groq free tier, test with **fake/sample CVs** (such as those in `samples/`) rather than real personal resumes.
+
+### Gmail Integration Notes
+
+- **Testing mode token expiry:** While your Google OAuth app is in **Testing** mode, Google may expire refresh tokens after a few days (typically 7 days). If automated syncing stops and the account status changes to `revoked`, click **Connect Gmail** again in the **Email & CVs** tab.
+- **Keyword filter:** By default, `GMAIL_SEARCH_QUERY` is `has:attachment (resume OR cv OR application OR job OR hiring)`. This avoids pulling unrelated inbox PDFs (like receipts or invoices), but any CV email that does not contain at least one of those keywords will be skipped unless you customize `GMAIL_SEARCH_QUERY` in `.env`.
+
+---
+
+## Architecture Decisions
+
+- **Docker & Docker Compose:** Docker packages each service (`api`, `worker`, `scheduler`, `migrations`, `frontend`) with identical dependencies, while Docker Compose wires them together with PostgreSQL, RabbitMQ, Redis, Adminer, and RedisInsight over an isolated internal network. It solves "works on my machine" setup issues so reviewers can run the entire stack with a single `docker compose up --build`. Health checks, `depends_on` conditions, and named volumes ensure reliable startup ordering and data persistence across restarts.
+- **RabbitMQ:** RabbitMQ is a message broker that decouples CV uploads from slow PDF/DOCX parsing and LLM calls. We chose it (with the async `aio-pika` client) so uploading 10–15 CVs returns immediately instead of timing out the API. The API publishes persistent job messages to `cv.processing`; independent worker containers consume them with `prefetch=1`, retries with backoff via `cv.processing.retry`, dead-lettering to `cv.processing.dlq` after bounded failures, and PostgreSQL status updates (`pending` → `processing` → `processed` | `failed`).
+- **Redis:** Redis is an in-memory key-value store used for derived caches, short-lived coordination state, and atomic counters — never as the permanent database (PostgreSQL is the source of truth). We use cache-aside for parsed CV text (`cv:text:{sha256}`, 24h), active job criteria (`job:criteria:{job_id}:v{ver}`, 1h), and Groq analysis results (`cv:analysis:{sha256}:{job_id}:{ver}`, 7d), so re-screening identical CVs skips redundant parsing and preserves Groq free-tier quota while criteria edits bump the version and force a fresh score. It also powers `SET NX EX` distributed locks (with Lua compare-and-delete release) to avoid duplicate Groq calls, OAuth CSRF `state` + PKCE storage, and `INCR`/`EXPIRE` rate limiting. If Redis is down, caches and non-auth limiters degrade gracefully to cache misses.
+- **Backblaze B2:** Backblaze B2 is S3-compatible cloud object storage accessed via `boto3`, chosen because it provides a free tier with no credit card required. Storing binary PDF/DOCX files in PostgreSQL bloats backups and hurts query performance, so B2 holds the actual CV files while PostgreSQL stores only metadata and storage keys. Both the API (on manual upload/delete/signed download URLs) and the scheduler/worker (on Gmail ingestion and parsing) talk to B2 directly.
+- **Google OAuth 2.0:** OAuth 2.0 lets recruiters authorize the app to read candidate CV emails without ever sharing their Gmail password. We request least-privilege `gmail.readonly` (plus `openid` and `userinfo.email`) so the app cannot send, modify, or delete mail. During connect, a random CSRF `state` and PKCE `code_verifier` are stored temporarily in Redis; on callback, Google tokens are encrypted at rest with Fernet (`OAUTH_ENCRYPTION_KEY`) in PostgreSQL and refreshed automatically by the APScheduler container.
+
+---
+
+## Sample CVs
+
+The [`samples/`](samples/) directory contains 4 fake `.docx` CVs ready for quick testing against a Full-Stack Developer role:
+
+- `strong_fullstack_candidate.docx` — 5 years TypeScript, React, Next.js, Node.js/NestJS, PostgreSQL, Redis, RabbitMQ, Docker
+- `partial_frontend_candidate.docx` — 3 years React/TypeScript frontend focus, light Node.js exposure
+- `backend_python_candidate.docx` — 4 years Python/FastAPI backend focus (tests "Python not required" handling)
+- `junior_fullstack_candidate.docx` — 1.5 years JavaScript, React, Node.js, PostgreSQL
 
 ---
 
